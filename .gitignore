@@ -1,0 +1,9 @@
+tezler/
+*.pdf
+logs/
+_tmp_*
+src/_runner_*.py
+ciktilar_*/tez_bazli_raporlar/
+__pycache__/
+*.pyc
+.DS_Store
