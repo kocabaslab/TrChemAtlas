@@ -1,0 +1,14 @@
+name: trchematlas_decimer
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - decimer>=2.7.0
+      - decimer-segmentation>=1.4.0
+      - tensorflow>=2.15.0
+      - pymupdf>=1.23.0
+      - pillow>=10.0.0
+      - rdkit>=2023.09.1

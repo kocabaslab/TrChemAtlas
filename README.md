@@ -47,12 +47,20 @@ git clone https://github.com
 cd TrChemAtlas
 ```
 
-### 2. Create the Conda Environment (Recommended)
-```bash
-conda env create -f environment.yml
-conda activate trchematlas
-```
-*(Alternatively, using `pip` inside an existing Python 3.10+ environment with RDKit installed: `pip install -r requirements.txt`)*
+### 2. Create the Conda Environments (Two-Environment Architecture)
+TrChemAtlas uses two isolated Conda environments to prevent TensorFlow/CUDA dependency conflicts with RDKit/OPSIN:
+
+1. **Core Cheminformatics & IUPAC/OPSIN Environment (`chem_core`):**
+   ```bash
+   conda env create -f environment.yml
+   conda activate chem_core
+   ```
+2. **Optical Chemical Structure Recognition (OCSR) Environment (`trchematlas_decimer` — DECIMER 2.7 + Segmentation):**
+   ```bash
+   conda env create -f environment_decimer.yml
+   conda activate trchematlas_decimer
+   ```
+   *(Optional GPU acceleration: install CUDA/cuDNN drivers compatible with TensorFlow 2.15+ before running `05_extract_2d_3d_smiles.py` on high-resolution dissertation figures.)*
 
 ### 3. Verify Installation
 ```bash

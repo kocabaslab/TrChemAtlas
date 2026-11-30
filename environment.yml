@@ -1,4 +1,4 @@
-name: trchematlas
+name: chem_core
 channels:
   - conda-forge
   - defaults
@@ -14,8 +14,10 @@ dependencies:
   - requests>=2.31
   - beautifulsoup4>=4.12
   - tqdm>=4.66
+  - openjdk=17
   - pip
   - pip:
       - pymupdf>=1.23
       - pubchempy>=1.0.4
       - chembl-webresource-client>=0.10.8
+      - pyopsin>=1.0.0
