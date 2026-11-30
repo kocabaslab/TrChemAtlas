@@ -1,4 +1,4 @@
-name: trchematlas_decimer
+name: decimer_biochem
 channels:
   - conda-forge
   - defaults

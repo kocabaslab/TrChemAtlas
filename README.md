@@ -55,12 +55,12 @@ TrChemAtlas uses two isolated Conda environments to prevent TensorFlow/CUDA depe
    conda env create -f environment.yml
    conda activate chem_core
    ```
-2. **Optical Chemical Structure Recognition (OCSR) Environment (`trchematlas_decimer` — DECIMER 2.7 + Segmentation):**
+2. **Optical Chemical Structure Recognition (OCSR) Environment (`decimer_biochem` — DECIMER 2.7 + Segmentation):**
    ```bash
    conda env create -f environment_decimer.yml
-   conda activate trchematlas_decimer
+   conda activate decimer_biochem
    ```
-   *(Optional GPU acceleration: install CUDA/cuDNN drivers compatible with TensorFlow 2.15+ before running `05_extract_2d_3d_smiles.py` on high-resolution dissertation figures.)*
+   *(Optional GPU acceleration: create an `ocsr_gpu` environment with CUDA/cuDNN drivers compatible with TensorFlow 2.15+ before running `05_extract_2d_3d_smiles.py` on high-resolution dissertation figures.)*
 
 ### 3. Verify Installation
 ```bash
