@@ -8,10 +8,24 @@
 
 ---
 
-## Key Highlights
-- **42-Year Curated Metadata Atlas:** 7,944 synthetic dissertations (1985-2026) mapped across 119 Turkish universities, chemical scaffolds, and therapeutic target classes (`supplementary/Supplementary_Table_S1_Curated_7944_Theses.xlsx`).
-- **Dark Chemical Space Discovery:** Across the 2024-2026 validation cohorts (*n* = 186 theses), **6,104 unique Lipinski-compliant drug-like molecules** were extracted, of which **3,723 (61.0%)** are completely absent from both **PubChem** and **ChEMBL**, and **5,023 (82.3%)** lack ChEMBL bioactivity records.
-- **Interactive 2D/3D Web Portal:** Browse 2D structures, filter by novelty class or thesis cohort, inspect interactive 3D conformers (`3Dmol.js`), and download bulk `.xlsx` / `.sdf` files directly at **[https://github.io](https://github.io)**.
+## Multimodal Extraction Architecture
+TrChemAtlas combines four complementary extraction channels across text, chemical nomenclature, and raster dissertation figures:
+1. **Local LLM Nomenclature Mining (`Ollama` + `qwen2.5:3b`):** Deterministic (`temperature: 0.0`) extraction of Turkish and English systematic IUPAC compound names from experimental synthesis sections (`src/iupac_ai_worker.py`).
+2. **Rule-Based Chemical NLP & Name-to-Structure (`ChemDataExtractor` + `py2opsin` / `OPSIN`):** Parses chemical paragraphs and converts systematic IUPAC names into canonical SMILES (`src/05_extract_2d_3d_smiles.py`).
+3. **Deep-Learning Optical Chemical Structure Recognition (`DECIMER 2.7` + `decimer-segmentation`):** Segments chemical structure diagrams from thesis figures and predicts SMILES strings directly from raster images (`decimer_biochem` environment).
+4. **Cheminformatics Standardization & Novelty Validation (`RDKit` + `PubChem PUG-REST` + `ChEMBL`):** Deduplicates via InChIKey, computes physicochemical descriptors (MW, cLogP, TPSA, HBD/HBA, Lipinski Ro5), generates 2D SVGs / 3D conformers, and classifies novelty (`src/08_check_novelty_pubchem_chembl.py`).
+
+---
+
+## Computational Infrastructure & Resource Allocation
+The full 42-year corpus pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
+
+| Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
+| :--- | :--- | :--- |
+| **CPU** | **Intel Core i7-14700F** (20 Cores / **28 Threads**) | Parallel PDF parsing (`PyMuPDF`), `py2opsin` JVM workers, and `RDKit` standardization via `ProcessPoolExecutor` |
+| **System RAM** | **62 GiB DDR5** | In-memory caching of high-DPI page renders, multi-year novelty deduplication, and JSON/SDF portal compilation |
+| **GPU** | **NVIDIA GeForce GTX 1050 Ti (4 GB VRAM)** | CUDA-accelerated `DECIMER 2.7` OCSR inference and `Ollama` (`qwen2.5:3b`, 1.9 GB weights) token generation |
+| **Local LLM Server** | **Ollama (`qwen2.5:3b`)** | Serves local REST inference (`localhost:11434`) with zero external cloud data transfer |
 
 ---
 
@@ -21,7 +35,7 @@ TrChemAtlas/
 ├── docs/                           # GitHub Pages 2D/3D interactive web portal
 │   ├── index.html                  # Standalone frontend (TailwindCSS + 3Dmol.js)
 │   └── data/                       # Portal datasets (JSON, 3D SDF, Excel)
-├── src/                            # Reproducible 9-stage Python pipeline
+├── src/                            # Reproducible 9-stage Python & worker pipeline
 │   ├── 01_curate_thesis_catalog.py
 │   ├── 02_build_scaffold_target_matrix.py
 │   ├── 03_download_thesis_pdfs.py
@@ -30,10 +44,14 @@ TrChemAtlas/
 │   ├── 06_generate_figures_and_schematic.py
 │   ├── 07_translate_supplementary_to_english.py
 │   ├── 08_check_novelty_pubchem_chembl.py
-│   └── 09_build_github_portal.py
+│   ├── 09_build_github_portal.py
+│   ├── iupac_ai_worker.py          # Ollama (qwen2.5:3b) + OPSIN parallel worker
+│   ├── run_yearly_queue.py         # Automated multi-year batch orchestrator
+│   └── run_batch_with_eta.py       # Progress & ETA monitor
 ├── supplementary/                  # Publication supplementary tables & protocols
-├── environment.yml                 # Conda environment specification
-├── requirements.txt                # Pip dependency list
+├── environment.yml                 # Core Conda environment (chem_core)
+├── environment_decimer.yml         # Isolated DECIMER OCSR environment (decimer_biochem)
+├── requirements.txt                # Consolidated pip dependency list
 └── LICENSE                         # MIT (Code) & CC-BY 4.0 (Datasets)
 ```
 
@@ -47,45 +65,52 @@ git clone https://github.com
 cd TrChemAtlas
 ```
 
-### 2. Create the Conda Environments (Two-Environment Architecture)
-TrChemAtlas uses two isolated Conda environments to prevent TensorFlow/CUDA dependency conflicts with RDKit/OPSIN:
+### 2. Install Local LLM Server (`Ollama` + `qwen2.5:3b`)
+```bash
+curl -fsSL https://ollama.com | sh
+ollama pull qwen2.5:3b
+```
 
-1. **Core Cheminformatics & IUPAC/OPSIN Environment (`chem_core`):**
+### 3. Create the Isolated Conda Environments
+TrChemAtlas uses isolated Conda environments to prevent TensorFlow/CUDA dependency conflicts with RDKit, Java/OPSIN, and Playwright:
+
+1. **Core Cheminformatics, Scraper & IUPAC/OPSIN Environment (`chem_core`):**
    ```bash
    conda env create -f environment.yml
    conda activate chem_core
+   playwright install chromium
    ```
-2. **Optical Chemical Structure Recognition (OCSR) Environment (`decimer_biochem` — DECIMER 2.7 + Segmentation):**
+2. **Optical Chemical Structure Recognition Environment (`decimer_biochem` — DECIMER 2.7 + Segmentation):**
    ```bash
    conda env create -f environment_decimer.yml
    conda activate decimer_biochem
    ```
-   *(Optional GPU acceleration: create an `ocsr_gpu` environment with CUDA/cuDNN drivers compatible with TensorFlow 2.15+ before running `05_extract_2d_3d_smiles.py` on high-resolution dissertation figures.)*
 
-### 3. Verify Installation
+### 4. Verify Installation
 ```bash
-python -c "import rdkit, pandas, fitz, pubchempy; print('TrChemAtlas environment ready! RDKit:', rdkit.__version__)"
+conda activate chem_core
+python -c "import rdkit, pandas, fitz, py2opsin, chemdataextractor; print('chem_core ready! RDKit:', rdkit.__version__)"
+ollama list | grep qwen2.5
 ```
 
 ---
 
 ## Usage & Reproducing the Pipeline
 
-### A. Run the Interactive 2D/3D Web Portal Locally
-No backend server or database setup is required. Launch a static HTTP server from the repository root:
+### A. Launch the Interactive 2D/3D Web Portal Locally
 ```bash
 python3 -m http.server 8080 --directory docs
 ```
 Open **`http://localhost:8080`** in your browser to search molecules, filter dark chemical space compounds, and render 3D structures.
 
 ### B. Execute the Extraction & Novelty Pipeline
-Place dissertation PDF files inside `tezler/<YEAR>/` (named `<THESIS_ID>.pdf`) and run the modular pipeline:
+Place dissertation PDF files inside `tezler/<YEAR>/` (named `<THESIS_ID>.pdf`) and run:
 ```bash
 # 1. Curate YÖKTEZ metadata & scaffold-target matrices
 python src/01_curate_thesis_catalog.py
 python src/02_build_scaffold_target_matrix.py
 
-# 2. Extract IUPAC/SMILES chemical structures & bioactivity/yield endpoints
+# 2. Extract IUPAC (Ollama + OPSIN) & visual (DECIMER) SMILES + bioactivity/yields
 python src/05_extract_2d_3d_smiles.py --year 2025
 python src/04_extract_bioactivity_yields.py
 
@@ -102,5 +127,3 @@ python src/09_build_github_portal.py
 **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
 Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
 Website: [https://github.io](https://github.io)
-
-If you use TrChemAtlas code, supplementary tables, or extracted chemical structures in your research, please cite our manuscript and repository.
