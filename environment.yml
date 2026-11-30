@@ -1,0 +1,21 @@
+name: trchematlas
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - rdkit>=2023.09
+  - pandas>=2.0
+  - numpy>=1.24
+  - scipy>=1.11
+  - matplotlib>=3.7
+  - seaborn>=0.13
+  - openpyxl>=3.1
+  - requests>=2.31
+  - beautifulsoup4>=4.12
+  - tqdm>=4.66
+  - pip
+  - pip:
+      - pymupdf>=1.23
+      - pubchempy>=1.0.4
+      - chembl-webresource-client>=0.10.8
