@@ -1,10 +1,10 @@
 # TrChemAtlas: Unlocking Four Decades of Synthetic Organic and Medicinal Chemistry from Turkish Dissertations
 
 [![Interactive 2D/3D Portal](https://shields.io)](https://github.io)
-[![Lab Homepage](https://shields.io)](http://kocabaslab.github.io/)
+[![Lab Homepage](https://github.io)](https://github.io)
 [![License: MIT & CC-BY 4.0](https://shields.io)](LICENSE)
 
-**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983-2026)** archived in YÖKTEZ.
+**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983–2026)** archived in YÖKTEZ.
 
 ---
 
@@ -18,12 +18,12 @@ TrChemAtlas combines four complementary extraction channels across text, chemica
 ---
 
 ## Computational Infrastructure & Resource Allocation
-The full 43-year corpus pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
+The full 42-year corpus pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
 
 | Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
 | :--- | :--- | :--- |
 | **CPU** | **Intel Core i7-14700F** (20 Cores / **28 Threads**) | Parallel PDF parsing (`PyMuPDF`), `py2opsin` JVM workers, and `RDKit` standardization via `ProcessPoolExecutor` |
-| **System RAM** | **64 GiB DDR5** | In-memory caching of high-DPI page renders, multi-year novelty deduplication, and JSON/SDF portal compilation |
+| **System RAM** | **62 GiB DDR5** | In-memory caching of high-DPI page renders, multi-year novelty deduplication, and JSON/SDF portal compilation |
 | **GPU** | **NVIDIA GeForce GTX 1050 Ti (4 GB VRAM)** | CUDA-accelerated `DECIMER 2.7` OCSR inference and `Ollama` (`qwen2.5:3b`, 1.9 GB weights) token generation |
 | **Local LLM Server** | **Ollama (`qwen2.5:3b`)** | Serves local REST inference (`localhost:11434`) with zero external cloud data transfer |
 
@@ -126,4 +126,4 @@ python src/09_build_github_portal.py
 ## Citation & Contact
 **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
 Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
-Website: [http://kocabaslab.github.io/](http://kocabaslab.github.io/)
+Website: [https://github.io](https://github.io)
