@@ -23,7 +23,7 @@ The full 43-year corpus pipeline was benchmarked and executed on a local worksta
 | Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
 | :--- | :--- | :--- |
 | **CPU** | **Intel Core i7-14700F** (20 Cores / **28 Threads**) | Parallel PDF parsing (`PyMuPDF`), `py2opsin` JVM workers, and `RDKit` standardization via `ProcessPoolExecutor` |
-| **System RAM** | **62 GiB DDR5** | In-memory caching of high-DPI page renders, multi-year novelty deduplication, and JSON/SDF portal compilation |
+| **System RAM** | **64 GiB DDR5** | In-memory caching of high-DPI page renders, multi-year novelty deduplication, and JSON/SDF portal compilation |
 | **GPU** | **NVIDIA GeForce GTX 1050 Ti (4 GB VRAM)** | CUDA-accelerated `DECIMER 2.7` OCSR inference and `Ollama` (`qwen2.5:3b`, 1.9 GB weights) token generation |
 | **Local LLM Server** | **Ollama (`qwen2.5:3b`)** | Serves local REST inference (`localhost:11434`) with zero external cloud data transfer |
 
