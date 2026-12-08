@@ -1,10 +1,10 @@
 # TrChemAtlas: Unlocking Four Decades of Synthetic Organic and Medicinal Chemistry from Turkish Dissertations
 
 [![Interactive 2D/3D Portal](https://shields.io)](https://github.io)
-[![Lab Homepage](https://shields.io)](https://github.io)
+[![Lab Homepage](https://shields.io)](http://kocabaslab.github.io/)
 [![License: MIT & CC-BY 4.0](https://shields.io)](LICENSE)
 
-**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,944 Turkish synthetic organic and medicinal chemistry dissertations (1985-2026)** archived in YÖKTEZ.
+**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983-2026)** archived in YÖKTEZ.
 
 ---
 
@@ -18,7 +18,7 @@ TrChemAtlas combines four complementary extraction channels across text, chemica
 ---
 
 ## Computational Infrastructure & Resource Allocation
-The full 42-year corpus pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
+The full 43-year corpus pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
 
 | Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
 | :--- | :--- | :--- |
@@ -126,4 +126,4 @@ python src/09_build_github_portal.py
 ## Citation & Contact
 **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
 Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
-Website: [https://github.io](https://github.io)
+Website: [http://kocabaslab.github.io/](http://kocabaslab.github.io/)
