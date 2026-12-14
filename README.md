@@ -127,3 +127,17 @@ python src/09_build_github_portal.py
 **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
 Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
 Website: [https://github.io](https://github.io)
+
+## Step 3 R-Group Update (2010-2026)
+
+From 2010 onward, step3_rgroup_molzip calls:
+- src/step3_runner.py (pdfplumber scan + RDKit molzip)
+- src/step3_molscribe_worker.py (MolScribe on cell crops)
+- src/step3_pubchem.py (cached PubChem PUG-REST fallback)
+
+### Cohort Coverage
+
+- 1984-2009: IUPAC (1_IUPAC_OPSIN) and DECIMER only.
+  PDFs were deleted after extraction to save disk space.
+- 2010-2026: IUPAC, hybrid Step 3 (2_RGroup_RDKit_molzip),
+  and DECIMER.
