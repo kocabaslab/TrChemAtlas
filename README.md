@@ -13,7 +13,8 @@ TrChemAtlas combines five complementary extraction channels across text, chemica
 1. **Local LLM Nomenclature Mining (`Ollama` + `qwen2.5:3b`):** Deterministic (`temperature: 0.0`) extraction of Turkish and English systematic IUPAC compound names from experimental synthesis sections (`src/iupac_ai_worker.py`).
 2. **Rule-Based Chemical NLP & Name-to-Structure (`ChemDataExtractor` + `py2opsin` / `OPSIN`):** Parses chemical paragraphs and converts systematic IUPAC names into canonical SMILES (`src/05_extract_2d_3d_smiles.py`).
 3. **Deep-Learning Optical Chemical Structure Recognition (`DECIMER 2.7` + `decimer-segmentation`):** Segments chemical structure diagrams from thesis figures and predicts SMILES strings directly from raster images (`decimer_biochem` environment).
-4. **Cheminformatics Standardization & Novelty Validation (`RDKit` + `PubChem PUG-REST` + `ChEMBL`):** Deduplicates via InChIKey, computes physicochemical descriptors (MW, cLogP, TPSA, HBD/HBA, Lipinski Ro5), generates 2D SVGs / 3D conformers, and classifies novelty (`src/08_check_novelty_pubchem_chembl.py`).
+4. **Hybrid R-Group Table Extraction (`2_RGroup_RDKit_molzip`, 2010–2026 Cohort):** Detects substituent tables (`pdfplumber`), crops cells at 300 DPI, runs `MolScribe` in `ocsr_gpu` (`src/step3_molscribe_worker.py`), assembles products with RDKit `molzip` (`src/step3_runner.py`), and resolves cached name fallbacks via PubChem PUG-REST (`src/step3_pubchem.py`).
+5. **Cheminformatics Standardization & Novelty Validation (`RDKit` + `PubChem PUG-REST` + `ChEMBL`):** Deduplicates via InChIKey, computes physicochemical descriptors (MW, cLogP, TPSA, HBD/HBA, Lipinski Ro5), generates 2D SVGs / 3D conformers, and classifies novelty (`src/08_check_novelty_pubchem_chembl.py`).
 
 ---
 
