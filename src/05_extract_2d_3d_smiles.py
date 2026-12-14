@@ -36,60 +36,12 @@ def step1_2_iupac_and_opsin(pdf_files):
     )
 
 def step3_rgroup_molzip(pdf_files):
-    print(">>> ADIM 3: R-Group tabloları taranıyor ve RDKit molzip ile SMILES üretiliyor...")
-    payload = json.dumps([{"path": str(p), "tez_no": extract_tez_no(p.name)} for p in pdf_files])
-    openchemie_code = f"""
-import json
-from pathlib import Path
-items = json.loads('''{payload}''')
-per_tez_root = Path("{PER_TEZ_DIR}")
-for item in items:
-    tez_dir = per_tez_root / f"TR-{{item['tez_no']}}"
-    tez_dir.mkdir(parents=True, exist_ok=True)
-    rgroup_raw = tez_dir / ".step3_rgroup_raw.json"
-    if rgroup_raw.exists():
-        continue
-    extracted = []
-    try:
-        from openchemie import OpenChemIE
-        res = OpenChemIE().extract_molecules_from_pdf(item["path"])
-        for entry in res:
-            if "*" in entry.get("smiles", "") or "R1" in str(entry):
-                extracted.append(entry)
-    except Exception:
-        pass
-    rgroup_raw.write_text(json.dumps(extracted, ensure_ascii=False, indent=2), encoding="utf-8")
-"""
-    print(run_in_env("ocsr_gpu", openchemie_code))
-
-    molzip_code = f"""
-import json
-from pathlib import Path
-from rdkit import Chem
-for tez_dir in sorted(Path("{PER_TEZ_DIR}").iterdir()):
-    if not tez_dir.is_dir():
-        continue
-    rgroup_raw, rgroup_zipped = tez_dir / ".step3_rgroup_raw.json", tez_dir / ".step3_molzip.json"
-    if not rgroup_raw.exists() or rgroup_zipped.exists():
-        continue
-    zipped = []
-    for entry in json.loads(rgroup_raw.read_text(encoding="utf-8")):
-        core_smi, r_groups = entry.get("core_smiles", ""), entry.get("r_groups", [])
-        if core_smi and r_groups:
-            try:
-                rw = Chem.RWMol(Chem.MolFromSmiles(core_smi))
-                for rg in r_groups:
-                    frag = Chem.MolFromSmiles(rg)
-                    if frag:
-                        rw.InsertMol(frag)
-                combined = Chem.molzip(rw.GetMol())
-                Chem.SanitizeMol(combined)
-                zipped.append({{"smiles": Chem.MolToSmiles(combined, canonical=True)}})
-            except Exception:
-                continue
-    rgroup_zipped.write_text(json.dumps(zipped, ensure_ascii=False, indent=2), encoding="utf-8")
-"""
-    print(run_in_env("chem_core", molzip_code))
+    print('>>> ADIM 3: R-Group tablolari taraniyor ve SMILES uretiliyor...')
+    src = Path.home() / 'TrChemAtlas/src'
+    payload = json.dumps([{'path': str(p), 'tez_no': extract_tez_no(p.name)} for p in pdf_files])
+    subprocess.run([str(CONDA_BIN), 'run', '--no-capture-output', '-n', 'chem_core', 'python', str(src / 'step3_runner.py'), 'scan', str(PER_TEZ_DIR), payload], check=False)
+    subprocess.run([str(CONDA_BIN), 'run', '--no-capture-output', '-n', 'ocsr_gpu', 'python', str(src / 'step3_molscribe_worker.py'), str(PER_TEZ_DIR)], check=False)
+    subprocess.run([str(CONDA_BIN), 'run', '--no-capture-output', '-n', 'chem_core', 'python', str(src / 'step3_runner.py'), 'zip', str(PER_TEZ_DIR)], check=False)
 
 def step4_decimer_visual(pdf_files):
     print(">>> ADIM 4: Tüm tezlerin yalnızca Sentez / Bulgular / Şema sayfalarında Hızlı DECIMER çalıştırılıyor...")
