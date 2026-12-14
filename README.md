@@ -1,7 +1,7 @@
 # TrChemAtlas: Unlocking Four Decades of Synthetic Organic and Medicinal Chemistry from Turkish Dissertations
 
 [![Interactive 2D/3D Portal](https://shields.io)](https://github.io)
-[![Lab Homepage](https://github.io)](https://github.io)
+[![Lab Homepage](https://shields.io)](https://github.io)
 [![License: MIT & CC-BY 4.0](https://shields.io)](LICENSE)
 
 **TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1984–2026)** archived in YÖKTEZ.
