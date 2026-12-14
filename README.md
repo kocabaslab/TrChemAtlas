@@ -128,16 +128,16 @@ python src/09_build_github_portal.py
 Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
 Website: [https://github.io](https://github.io)
 
-## Step 3 R-Group Update (2010-2026)
+## Hybrid R-Group Table Extraction (Step 3, 2010-2026 Cohort)
 
-From 2010 onward, step3_rgroup_molzip calls:
-- src/step3_runner.py (pdfplumber scan + RDKit molzip)
-- src/step3_molscribe_worker.py (MolScribe on cell crops)
-- src/step3_pubchem.py (cached PubChem PUG-REST fallback)
+Starting with the 2010 cohort, `step3_rgroup_molzip` in `src/05_extract_2d_3d_smiles.py` adds a hybrid R-group extraction channel exported under `2_RGroup_RDKit_molzip`:
+
+- **Table detection and cropping (`src/step3_runner.py`, `chem_core`):** Scans PDFs with `pdfplumber`, normalizes substituent headers (`R1`-`R9`, including `RJ`/`RI`/`R!` and `RZ`), skips non-structural functional tables, and saves cell crops at 300 DPI.
+- **Substituent OCSR (`src/step3_molscribe_worker.py`, `ocsr_gpu`):** Runs `MolScribe` on cropped cells inside the isolated `ocsr_gpu` Conda environment.
+- **Combinatorial assembly (`src/step3_runner.py`, `chem_core`):** Normalizes single-fragment dummy-atom map numbers, joins core and R-group fragments with `RDKit molzip`, sanitizes products, and deduplicates canonical SMILES.
+- **Cached name fallback (`src/step3_pubchem.py`, `chem_core`):** Generates Turkish/English spelling variants for `name_fallback` entries, queries PubChem PUG-REST `/property/SMILES/TXT` with a 1.0 s delay, canonicalizes valid structures with RDKit, and caches lookups in `data/pubchem_name_cache.json`.
 
 ### Cohort Coverage
 
-- 1984-2009: IUPAC (1_IUPAC_OPSIN) and DECIMER only.
-  PDFs were deleted after extraction to save disk space.
-- 2010-2026: IUPAC, hybrid Step 3 (2_RGroup_RDKit_molzip),
-  and DECIMER.
+- **1984-2009 (`ciktilar_1984`-`ciktilar_2009`):** Processed with IUPAC (`1_IUPAC_OPSIN`) and `DECIMER` visual OCSR only; source PDFs were removed after extraction to save disk space, and no intermediate Step 3 JSON or crop files remained.
+- **2010-2026:** Processed with IUPAC (`1_IUPAC_OPSIN`), hybrid Step 3 (`2_RGroup_RDKit_molzip`), and `DECIMER` visual OCSR.
