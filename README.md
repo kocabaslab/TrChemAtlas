@@ -4,12 +4,12 @@
 [![Lab Homepage](https://github.io)](https://github.io)
 [![License: MIT & CC-BY 4.0](https://shields.io)](LICENSE)
 
-**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983–2026)** archived in YÖKTEZ.
+**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1984–2026)** archived in YÖKTEZ.
 
 ---
 
 ## Multimodal Extraction Architecture
-TrChemAtlas combines four complementary extraction channels across text, chemical nomenclature, and raster dissertation figures:
+TrChemAtlas combines five complementary extraction channels across text, chemical nomenclature, and raster dissertation figures:
 1. **Local LLM Nomenclature Mining (`Ollama` + `qwen2.5:3b`):** Deterministic (`temperature: 0.0`) extraction of Turkish and English systematic IUPAC compound names from experimental synthesis sections (`src/iupac_ai_worker.py`).
 2. **Rule-Based Chemical NLP & Name-to-Structure (`ChemDataExtractor` + `py2opsin` / `OPSIN`):** Parses chemical paragraphs and converts systematic IUPAC names into canonical SMILES (`src/05_extract_2d_3d_smiles.py`).
 3. **Deep-Learning Optical Chemical Structure Recognition (`DECIMER 2.7` + `decimer-segmentation`):** Segments chemical structure diagrams from thesis figures and predicts SMILES strings directly from raster images (`decimer_biochem` environment).
@@ -18,7 +18,7 @@ TrChemAtlas combines four complementary extraction channels across text, chemica
 ---
 
 ## Computational Infrastructure & Resource Allocation
-The full 42-year corpus pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
+The full 43-year corpus (1984-2026) pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
 
 | Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
 | :--- | :--- | :--- |
@@ -45,6 +45,9 @@ TrChemAtlas/
 │   ├── 07_translate_supplementary_to_english.py
 │   ├── 08_check_novelty_pubchem_chembl.py
 │   ├── 09_build_github_portal.py
+│   ├── step3_runner.py
+│   ├── step3_molscribe_worker.py
+│   ├── step3_pubchem.py
 │   ├── iupac_ai_worker.py          # Ollama (qwen2.5:3b) + OPSIN parallel worker
 │   ├── run_yearly_queue.py         # Automated multi-year batch orchestrator
 │   └── run_batch_with_eta.py       # Progress & ETA monitor
