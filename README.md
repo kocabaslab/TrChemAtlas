@@ -46,6 +46,8 @@ TrChemAtlas/
 │   ├── 07_translate_supplementary_to_english.py
 │   ├── 08_check_novelty_pubchem_chembl.py
 │   ├── 09_build_github_portal.py
+│   ├── 10_extract_compound_bioactivity_links.py
+│   ├── 11_scaffold_qed_pains_figures.py
 │   ├── step3_runner.py
 │   ├── step3_molscribe_worker.py
 │   ├── step3_pubchem.py

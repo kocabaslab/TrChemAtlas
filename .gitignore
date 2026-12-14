@@ -7,3 +7,8 @@ ciktilar_*/tez_bazli_raporlar/
 __pycache__/
 *.pyc
 .DS_Store
+ciktilar_*/
+*.bak
+log.txt
+tde_log.txt
+yearly_queue.log
