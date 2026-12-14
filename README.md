@@ -1,8 +1,8 @@
 # TrChemAtlas: Unlocking Four Decades of Synthetic Organic and Medicinal Chemistry from Turkish Dissertations
 
-[![Interactive 2D/3D Portal](https://shields.io?label=Portal&message=2D%2F3D&color=blue)](https://github.io)
-[![Lab Homepage](https://shields.io?label=Lab&message=ODD+Lab&color=green)](https://github.io)
-[![License: MIT & CC-BY 4.0](https://shields.io?label=License&message=MIT+%26+CC-BY+4.0&color=lightgrey)](LICENSE)
+[![Interactive 2D/3D Portal](https://img.shields.io/static/v1?label=Portal&message=2D%2F3D&color=blue)](https://kocabaslab.github.io/TrChemAtlas/)
+[![Lab Homepage](https://img.shields.io/static/v1?label=Lab&message=ODD+Lab&color=green)](https://kocabaslab.github.io)
+[![License: MIT & CC-BY 4.0](https://img.shields.io/static/v1?label=License&message=MIT+%26+CC-BY+4.0&color=lightgrey)](LICENSE)
 
 **TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1984–2026)** archived in YÖKTEZ.
 
@@ -64,13 +64,13 @@ TrChemAtlas/
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com
+git clone https://github.com/kocabaslab/TrChemAtlas.git
 cd TrChemAtlas
 ```
 
 ### 2. Install Local LLM Server (`Ollama` + `qwen2.5:3b`)
 ```bash
-curl -fsSL https://ollama.com | sh
+curl -fsSL https://ollama.com/install.sh | sh
 ollama pull qwen2.5:3b
 ```
 
@@ -129,7 +129,7 @@ python src/09_build_github_portal.py
 ## Citation & Contact
 **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
 Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
-Website: https://github.io
+Website: https://kocabaslab.github.io
 
 ## Hybrid R-Group Table Extraction (Step 3, 2010-2026 Cohort)
 
