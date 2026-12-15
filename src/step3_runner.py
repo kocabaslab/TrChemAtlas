@@ -1,3 +1,4 @@
+import csv
 import json
 import re
 import sys
@@ -33,7 +34,9 @@ def scan_pdf(pdf_path, tez_dir):
                 if len(rows) < 2 or not rows[0]:
                     continue
                 headers = [norm_hdr(c) for c in rows[0]]
-                r_cols = [(i, h) for i, h in enumerate(headers) if re.fullmatch(r"R[1-9]", h)]
+                if any(k in h for h in headers for k in ("RMSEC", "RMSECV", "RMSEP", "PRESS", "ANOVA")):
+                    continue
+                r_cols = [(i, h) for i, h in enumerate(headers) if re.fullmatch(r"R[1-9]?", h)]
                 if not r_cols:
                     continue
                 crop_dir.mkdir(parents=True, exist_ok=True)
@@ -46,6 +49,7 @@ def scan_pdf(pdf_path, tez_dir):
                         page.crop(bbox).to_image(resolution=300).save(png)
                         crops[f"{r_i}:{c_i}"] = str(png)
                 extracted.append({
+                    "pdf_path": str(pdf_path),
                     "page": page_idx,
                     "headers": headers,
                     "r_cols": r_cols,
@@ -57,61 +61,154 @@ def scan_pdf(pdf_path, tez_dir):
     rgroup_raw.write_text(json.dumps(extracted, ensure_ascii=False, indent=2), "utf-8")
 
 
-def norm_dummies(smi, fallback_map=None):
+def _prep_core(smi):
     mol = Chem.MolFromSmiles(smi)
-    if mol is None or not any(a.GetAtomicNum() > 0 for a in mol.GetAtoms()):
+    if mol is None or len(Chem.GetMolFrags(mol)) != 1:
+        return None, []
+    dummies = [a for a in mol.GetAtoms() if a.GetAtomicNum() == 0]
+    if not dummies:
+        return None, []
+    maps = []
+    for idx, atom in enumerate(dummies, start=1):
+        atom.SetAtomMapNum(idx)
+        maps.append(idx)
+    return mol, maps
+
+
+def _prep_substituent(smi, map_num):
+    s = (smi or "").strip()
+    if not s:
         return None
-    if len(Chem.GetMolFrags(mol)) > 1:
+    if s in ("[H]", "H"):
+        mol = Chem.MolFromSmiles(f"[H][*:{map_num}]", sanitize=False)
+        if mol is not None:
+            Chem.SanitizeMol(mol)
+        return mol
+    mol = Chem.MolFromSmiles(s)
+    if mol is None or len(Chem.GetMolFrags(mol)) != 1:
         return None
-    q = rdqueries.AtomNumEqualsQueryAtom(0)
-    if len(list(mol.GetAtomsMatchingQuery(q))) > 1 and fallback_map is not None:
+    dummies = [a for a in mol.GetAtoms() if a.GetAtomicNum() == 0]
+    if len(dummies) == 1:
+        dummies[0].SetAtomMapNum(map_num)
+        return mol
+    if len(dummies) > 1:
         return None
     rw = Chem.RWMol(mol)
-    for a in rw.GetAtomsMatchingQuery(q):
-        iso = a.GetIsotope()
-        if iso > 0 and a.GetAtomMapNum() == 0:
-            a.SetAtomMapNum(iso)
-            a.SetIsotope(0)
-        elif a.GetAtomMapNum() == 0 and fallback_map is not None:
-            a.SetAtomMapNum(fallback_map)
-    return rw.GetMol()
+    target = next(
+        (a.GetIdx() for a in rw.GetAtoms() if a.GetAtomicNum() > 1 and a.GetTotalNumHs() > 0),
+        None,
+    )
+    if target is None:
+        return None
+    d_idx = rw.AddAtom(Chem.Atom(0))
+    rw.GetAtomWithIdx(d_idx).SetAtomMapNum(map_num)
+    rw.AddBond(target, d_idx, Chem.BondType.SINGLE)
+    out = rw.GetMol()
+    Chem.SanitizeMol(out)
+    return out
+
+
+def _pick_cell_smiles(cell_smiles, key):
+    info = cell_smiles.get(key)
+    if not isinstance(info, dict):
+        return ""
+    if info.get("frags"):
+        return info["frags"][0]
+    items = info.get("items") or []
+    if items and isinstance(items[0], dict):
+        return items[0].get("smiles", "")
+    return ""
 
 
 def build_molzip(per_tez_dir):
+    per_tez_path = Path(per_tez_dir)
     cache_file = Path.home() / "TrChemAtlas/data/pubchem_name_cache.json"
-    for tez_dir in sorted(Path(per_tez_dir).iterdir()):
+    summary_rows = []
+    for tez_dir in sorted(per_tez_path.iterdir()):
         raw_p = tez_dir / ".step3_rgroup_raw.json"
         if not tez_dir.is_dir() or not raw_p.exists():
             continue
         zipped, seen = [], set()
         for entry in json.loads(raw_p.read_text("utf-8")):
-            core_smi, r_groups = entry.get("core_smiles", ""), entry.get("r_groups", [])
-            if core_smi and r_groups:
-                try:
-                    core_mol = norm_dummies(core_smi)
-                    if core_mol is not None:
-                        rw = Chem.RWMol(core_mol)
-                        for idx, rg in enumerate(r_groups, start=1):
-                            frag = norm_dummies(rg, fallback_map=idx)
-                            if frag is not None:
+            page_idx = entry.get("page", "")
+            core_smi = entry.get("core_smiles", "")
+            core_conf = entry.get("core_confidence", "")
+            r_pairs = [(int(idx), str(hdr)) for idx, hdr in entry.get("r_cols", [])]
+            r_cols = [idx for idx, _ in r_pairs]
+            cell_smiles = entry.get("cell_smiles") or {}
+            rows = entry.get("rows") or []
+            if core_smi and r_cols and cell_smiles:
+                core_mol, maps = _prep_core(core_smi)
+                if core_mol is not None and len(maps) <= len(r_cols):
+                    for r_i in range(1, len(rows) + 1):
+                        try:
+                            rw = Chem.RWMol(core_mol)
+                            ok = True
+                            used_parts = []
+                            for map_num, (c_i, hdr) in zip(maps, r_pairs):
+                                frag_smi = _pick_cell_smiles(cell_smiles, f"{r_i}:{c_i}")
+                                frag = _prep_substituent(frag_smi, map_num)
+                                if frag is None:
+                                    ok = False
+                                    break
                                 rw.InsertMol(frag)
-                        comb = Chem.molzip(rw.GetMol())
-                        Chem.SanitizeMol(comb)
-                        smi = Chem.MolToSmiles(comb, canonical=True)
-                        if smi not in seen:
-                            zipped.append({"smiles": smi})
-                            seen.add(smi)
-                except Exception as exc:
-                    print(f"[ADIM 3 UYARI] {tez_dir.name}: {exc}")
+                                used_parts.append(f"{hdr}={frag_smi}")
+                            if not ok:
+                                continue
+                            comb = Chem.molzip(rw.GetMol())
+                            Chem.SanitizeMol(comb)
+                            comb = Chem.RemoveHs(comb)
+                            smi = Chem.MolToSmiles(comb, canonical=True)
+                            if "." not in smi and "*" not in smi and smi not in seen:
+                                zipped.append({"smiles": smi})
+                                seen.add(smi)
+                                summary_rows.append({
+                                    "Tez_No": tez_dir.name,
+                                    "Sayfa": page_idx,
+                                    "Satir_No": r_i,
+                                    "Kaynak": "RDKit_molzip",
+                                    "Core_SMILES": core_smi,
+                                    "Core_Guven": core_conf,
+                                    "R_Sutunlari_ve_Degerleri": "; ".join(used_parts),
+                                    "Urun_SMILES": smi,
+                                })
+                        except Exception as exc:
+                            print(f"[ADIM 3 UYARI] {tez_dir.name} r{r_i}: {exc}")
             names = entry.get("name_fallback") or []
             if names:
                 for row in resolve_names(names, cache_file):
                     if row["smiles"] not in seen:
                         zipped.append(row)
                         seen.add(row["smiles"])
+                        summary_rows.append({
+                            "Tez_No": tez_dir.name,
+                            "Sayfa": page_idx,
+                            "Satir_No": "",
+                            "Kaynak": "PubChem_name_fallback",
+                            "Core_SMILES": core_smi,
+                            "Core_Guven": core_conf,
+                            "R_Sutunlari_ve_Degerleri": row.get("name", ""),
+                            "Urun_SMILES": row["smiles"],
+                        })
         (tez_dir / ".step3_molzip.json").write_text(
             json.dumps(zipped, ensure_ascii=False, indent=2), "utf-8"
         )
+    out_csv = per_tez_path.parent / "YOKTEZ_TOPLU_RGROUP_TABLOSU.csv"
+    fieldnames = [
+        "Tez_No",
+        "Sayfa",
+        "Satir_No",
+        "Kaynak",
+        "Core_SMILES",
+        "Core_Guven",
+        "R_Sutunlari_ve_Degerleri",
+        "Urun_SMILES",
+    ]
+    with out_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(summary_rows)
+    print(f"R-GROUP CSV YAZILDI: {out_csv} ({len(summary_rows)} satir)")
 
 
 if __name__ == "__main__":

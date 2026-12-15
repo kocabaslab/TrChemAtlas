@@ -102,6 +102,7 @@ tez_slug = json_path.parent.name.removeprefix("TR-")
 candidate_pdfs = [
     Path(f"/tmp/{tez_slug}.pdf"),
     Path.home() / "TrChemAtlas/data/raw_pdfs" / f"{tez_slug}.pdf",
+    *sorted((Path.home() / "TrChemAtlas/tezler").glob(f"**/{tez_slug}.pdf")),
 ]
 pdf_path = next((p for p in candidate_pdfs if p.exists()), Path("/tmp/rgroup_only_pages.pdf"))
 
@@ -110,6 +111,9 @@ band_dir.mkdir(parents=True, exist_ok=True)
 
 for t_idx, entry in enumerate(data):
     page_idx = int(entry.get("page", 0))
+    ep = Path(entry["pdf_path"]) if entry.get("pdf_path") else pdf_path
+    if ep.exists():
+        pdf_path = ep
     core_png = band_dir / f"p{page_idx}_t{t_idx}_core.png"
     if crop_core_above_table(pdf_path, page_idx, core_png):
         core_out = model.predict_image_file(str(core_png), return_atoms_bonds=False, return_confidence=True)
