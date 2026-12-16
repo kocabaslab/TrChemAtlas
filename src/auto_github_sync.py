@@ -1,5 +1,5 @@
 from concurrent.futures import ProcessPoolExecutor
-import hashlib, json, math, re, subprocess, time
+import hashlib, json, math, re, subprocess, sys, time
 from pathlib import Path
 import pandas as pd
 from rdkit import Chem, RDLogger
@@ -54,7 +54,7 @@ def _embed_3d_one(rec):
     except Exception:
         return None
 
-def update_3d_sdf_parts(df: pd.DataFrame, per_file: int = 10000) -> int:
+def update_3d_sdf_parts(df: pd.DataFrame, per_file: int = 10000) -> tuple[int, int]:
     existing = {}
     old_files = sorted(OUT.glob("TrChemAtlas_3D_Conformers*.sdf"))
     for fp in old_files:
@@ -83,7 +83,6 @@ def update_3d_sdf_parts(df: pd.DataFrame, per_file: int = 10000) -> int:
 
     for fp in old_files:
         fp.unlink()
-    subprocess.run(["git", "rm", "-f", "--cached", "docs/data/TrChemAtlas_3D_Conformers.sdf"], cwd=BASE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
     n_sdf_parts = max(1, math.ceil(len(ordered_blocks) / per_file))
     for i in range(n_sdf_parts):
@@ -92,22 +91,56 @@ def update_3d_sdf_parts(df: pd.DataFrame, per_file: int = 10000) -> int:
         with out_p.open("w", encoding="utf-8") as fh:
             for b in chunk:
                 fh.write(b + "\n$$$$\n")
-    return n_sdf_parts
+    return n_sdf_parts, len(ordered_blocks)
 
 def get_state_hash() -> str:
     h = hashlib.sha256()
-    for f in sorted(SUPP.glob("Novelty_*_Molecules.xlsx")):
+    for f in sorted(SUPP.glob("*Molecules*.xlsx")):
         st = f.stat()
         h.update(f"{f.name}:{st.st_size}:{int(st.st_mtime)}".encode())
     return h.hexdigest()
 
+def update_readme_stats(max_yr: int, total: int, nov_cnt: int, pub_cnt: int, chm_cnt: int, total_3d: int, n_sdf_parts: int):
+    rd_p = BASE / "README.md"
+    if not rd_p.exists():
+        return
+    txt = rd_p.read_text(encoding="utf-8")
+    txt = re.sub(r"Current Release Highlights \(1983–\d{4} Curated Cohort\)", f"Current Release Highlights (1983–{max_yr} Curated Cohort)", txt)
+    txt = re.sub(r"\*\*[\d,]+\s+Unique Standardized Chemical Structures\*\*", f"**{total:,} Unique Standardized Chemical Structures**", txt)
+    nov_pct = (nov_cnt / total * 100) if total else 0
+    txt = re.sub(
+        r"\*\*[\d,]+\s+Dark Chemical Space Compounds \([\d.]+%\):\*\* Absent from both \*\*PubChem\*\* and \*\*ChEMBL\*\*, alongside \*\*[\d,]+\*\* PubChem-only and \*\*[\d,]+\*\* ChEMBL-indexed molecules\.",
+        f"**{nov_cnt:,} Dark Chemical Space Compounds ({nov_pct:.1f}%):** Absent from both **PubChem** and **ChEMBL**, alongside **{pub_cnt:,}** PubChem-only and **{chm_cnt:,}** ChEMBL-indexed molecules.",
+        txt
+    )
+    txt = re.sub(r"\*\*[\d,]+\s+True 3D Conformers \(ETKDGv3 \+ MMFF94 / UFF\):\*\*", f"**{total_3d:,} True 3D Conformers (ETKDGv3 + MMFF94 / UFF):**", txt)
+    sdf_bullets = []
+    for i in range(n_sdf_parts):
+        s_idx = i * 10000 + 1
+        e_idx = min((i + 1) * 10000, total_3d)
+        sdf_bullets.append(f"- **3D SDF Part {i+1} ({s_idx:,}–{e_idx:,}):** [TrChemAtlas_3D_Conformers_part{i+1}.sdf](docs/data/TrChemAtlas_3D_Conformers_part{i+1}.sdf)")
+    txt = re.sub(r"(?:- \*\*3D SDF Part \d+.*?\n)+", "\n".join(sdf_bullets) + "\n", txt)
+    rd_p.write_text(txt, encoding="utf-8")
+
 def rebuild_portal_and_push():
-    dfs = [pd.read_excel(f) for f in sorted(SUPP.glob("Novelty_*_Molecules.xlsx"))]
+    dfs = []
+    years = []
+    for f in sorted(SUPP.glob("*Molecules*.xlsx")):
+        d = pd.read_excel(f)
+        m_yr = re.search(r"(19\d{2}|20\d{2})", f.name)
+        yr_val = int(m_yr.group(1)) if m_yr else 0
+        if "Year" not in d.columns:
+            d["Year"] = yr_val
+        if yr_val >= 1983:
+            years.append(yr_val)
+        dfs.append(d)
     if not dfs:
         return
     m = pd.concat(dfs, ignore_index=True)
     if "InChIKey" in m.columns:
         m = m.drop_duplicates(subset=["InChIKey"]).reset_index(drop=True)
+    if "Molecule_ID" not in m.columns:
+        m["Molecule_ID"] = [f"TR-MOL-{i+1:05d}" for i in range(len(m))]
 
     records = []
     for idx, r in m.iterrows():
@@ -139,47 +172,52 @@ def rebuild_portal_and_push():
 
     chunk_size = 2500
     n_parts = max(1, math.ceil(len(records) / chunk_size))
+    part_names = []
     for i in range(n_parts):
         chunk = records[i*chunk_size : (i+1)*chunk_size]
         payload = {"summary": summary, "molecules": chunk} if i == 0 else {"molecules": chunk}
-        (OUT / f"molecules_part{i+1}.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+        fname = f"molecules_part{i+1}.json"
+        part_names.append(fname)
+        (OUT / fname).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
 
     m.to_excel(OUT / "TrChemAtlas_Extracted_Database.xlsx", index=False)
-    n_sdf_parts = update_3d_sdf_parts(m, per_file=10000)
+    n_sdf_parts, total_3d = update_3d_sdf_parts(m, per_file=10000)
 
     idx_p = BASE / "docs/index.html"
-    h = idx_p.read_text()
-    urls = ",".join([f"fetch('data/molecules_part{i+1}.json').then(r=>r.json())" for i in range(n_parts)])
-    h = re.sub(
-        r"Promise\.all\(\[.*?\]\)\.then\(\(?parts\)?=>\{const d=parts\[0\];d\.molecules=parts\.flatMap\(p=>p\.molecules\|\|\[\]\);",
-        f"Promise.all([{urls}]).then(parts=>{{const d=parts[0];d.molecules=parts.flatMap(p=>p.molecules||[]);",
-        h
-    )
+    h = idx_p.read_text(encoding="utf-8")
+    h = re.sub(r"const PART_FILES=\[.*?\];", f"const PART_FILES={json.dumps(part_names)};", h)
     sdf_links = "".join([
         f'<a href="data/TrChemAtlas_3D_Conformers_part{i+1}.sdf" download class="px-3 py-2 rounded bg-indigo-600 font-semibold">3D .SDF ({i+1}/{n_sdf_parts})</a>'
         for i in range(n_sdf_parts)
     ])
     h = re.sub(r'(<a href="data/TrChemAtlas_3D_Conformers[^"]*"[^>]*>.*?</a>)+', sdf_links, h)
     h = re.sub(r"\b\d{1,3}(?:,\d{3})+\s+unique\s+molecules", f"{len(records):,} unique molecules", h)
-    idx_p.write_text(h)
+    idx_p.write_text(h, encoding="utf-8")
 
-    subprocess.run(["git", "add", "-A", "supplementary/Novelty_*_Molecules.xlsx", "docs/"], cwd=BASE, check=False)
+    # 6. Figurleri (Figure 1-6) ve S3 tablosunu guncelle
+    subprocess.run([sys.executable, str(BASE / "src/06_generate_figures_and_schematic.py")], cwd=BASE, check=False)
+    subprocess.run([sys.executable, str(BASE / "src/11_scaffold_qed_pains_figures.py")], cwd=BASE, check=False)
+
+    max_yr = max(years) if years else 2026
+    update_readme_stats(max_yr, len(records), nov_cnt, pub_cnt, chm_cnt, total_3d, n_sdf_parts)
+
+    subprocess.run(["git", "add", "-A", "supplementary/", "docs/", "figures/", "README.md", "src/auto_github_sync.py"], cwd=BASE, check=False)
     diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=BASE)
     if diff.returncode != 0:
-        msg = f"Auto-Sync: Clean molecular dataset, chunked 3D SDF ({n_sdf_parts} parts), and portal ({len(records):,} unique molecules)"
+        msg = f"Auto-Sync (1983-{max_yr}): Portal, {n_sdf_parts} 3D SDF parts, 6 figures & README ({len(records):,} unique molecules)"
         subprocess.run(["git", "commit", "-m", msg], cwd=BASE, check=True)
         subprocess.run(["git", "push", "origin", "main"], cwd=BASE, check=True)
         print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] PUSH OK -> {msg}", flush=True)
 
 if __name__ == "__main__":
-    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Auto GitHub Sync (10k/dosya 3D SDF destekli) nobetcisi baslatildi...", flush=True)
+    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Auto GitHub Sync (Portal + Figures + README) baslatildi...", flush=True)
     while True:
         try:
-            cur_hash = get_state_hash()
-            old_hash = STATE_FILE.read_text().strip() if STATE_FILE.exists() else ""
-            if cur_hash != old_hash:
-                rebuild_portal_and_push()
-                STATE_FILE.write_text(cur_hash)
-        except Exception as e:
-            print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Sync uyarisi: {e}", flush=True)
-        time.sleep(900)
+cur_hash = get_state_hash()
+old_hash = STATE_FILE.read_text().strip() if STATE_FILE.exists() else ""
+if cur_hash != old_hash:
+rebuild_portal_and_push()
+STATE_FILE.write_text(cur_hash)
+except Exception as e:
+print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Sync uyarisi: {e}", flush=True)
+time.sleep(900)
