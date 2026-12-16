@@ -213,11 +213,11 @@ if __name__ == "__main__":
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Auto GitHub Sync (Portal + Figures + README) baslatildi...", flush=True)
     while True:
         try:
-cur_hash = get_state_hash()
-old_hash = STATE_FILE.read_text().strip() if STATE_FILE.exists() else ""
-if cur_hash != old_hash:
-rebuild_portal_and_push()
-STATE_FILE.write_text(cur_hash)
-except Exception as e:
-print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Sync uyarisi: {e}", flush=True)
-time.sleep(900)
+            cur_hash = get_state_hash()
+            old_hash = STATE_FILE.read_text().strip() if STATE_FILE.exists() else ""
+            if cur_hash != old_hash:
+                rebuild_portal_and_push()
+                STATE_FILE.write_text(cur_hash)
+        except Exception as e:
+            print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Sync uyarisi: {e}", flush=True)
+        time.sleep(900)
