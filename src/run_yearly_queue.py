@@ -80,9 +80,9 @@ def run_single_year(year: int, batch_size: int, py_bin: str):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start-year", type=int, default=1985)
-    ap.add_argument("--end-year", type=int, default=2011)
-    ap.add_argument("--batch-size", type=int, default=5)
+    ap.add_argument("--start-year", type=int, default=2011)
+    ap.add_argument("--end-year", type=int, default=2026)
+    ap.add_argument("--batch-size", type=int, default=25)
     args = ap.parse_args()
 
     py_bin = str(Path.home() / "miniforge3/envs/chem_core/bin/python")
@@ -94,7 +94,7 @@ def main():
         print(f"\n[KUYRUK DURUMU: {i}/{len(years)} -> Siradaki Yil: {yr}]", flush=True)
         run_single_year(yr, args.batch_size, py_bin)
 
-    print(f"\n*** TUM 1985-2011 KUYRUGU TAMAMLANDI | TOPLAM SURE: {fmt_dur(time.time() - q_start)} ***", flush=True)
+    print(f"\n*** TUM 2011-2026 KUYRUGU TAMAMLANDI | TOPLAM SURE: {fmt_dur(time.time() - q_start)} ***", flush=True)
 
 if __name__ == "__main__":
     main()
