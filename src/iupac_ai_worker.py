@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import json, re, sys, unicodedata, urllib.request
 from pathlib import Path
 import fitz
@@ -66,7 +67,7 @@ def ask_ai(raw_name: str, context: str) -> str:
         f"Context: {context[:260]}\nChemical: {raw_name}\nAnswer:"
     )
     data = json.dumps({"model": "qwen2.5:3b", "prompt": p, "stream": False, "options": {"temperature": 0.0}}).encode("utf-8")
-    req = urllib.request.Request("http://127.0.0", data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=data, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             out = (json.loads(r.read().decode("utf-8")).get("response", "").splitlines() or [""]).pop(0).strip(" `\".")
@@ -84,54 +85,57 @@ def p_ops(res):
         return v if isinstance(v, str) else ""
     return res if isinstance(res, str) else ""
 
-for item in items:
-    pdf_path, tez_no = Path(item["path"]), item["tez_no"]
-    tez_dir = per_tez_root / f"TR-{tez_no}"
-    tez_dir.mkdir(parents=True, exist_ok=True)
-    cf = tez_dir / ".step1_2_iupac.json"
-    if cf.exists():
-        continue
-    recs, seen, ai_n = [], set(), 0
-    doc = fitz.open(str(pdf_path))
-    total_pg = len(doc)
-    start_pg = max(1, int(total_pg * 0.20))
-    for pno in range(start_pg, total_pg):
-        txt = unicodedata.normalize("NFC", doc[pno].get_text("text") or "")
-        txt = re.sub(r"([A-Za-z0-9\)\]\-,])-\s*\n\s*([A-Za-z0-9\(\[])", r"\1-\2", txt)
-        if REF_SEC.search(txt):
-            break
-        if not SYNTH_SEC.search(txt):
-            continue
-        for para in re.split(r"\n{2,}|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9])", txt):
-            para = re.sub(r"\s+", " ", para).strip()
-            if len(para) < 15 or len(para) > 500:
+def process_one_thesis(item):
+        pdf_path, tez_no = Path(item["path"]), item["tez_no"]
+        tez_dir = per_tez_root / f"TR-{tez_no}"
+        tez_dir.mkdir(parents=True, exist_ok=True)
+        cf = tez_dir / ".step1_2_iupac.json"
+        if cf.exists():
+            return
+        recs, seen, ai_n = [], set(), 0
+        doc = fitz.open(str(pdf_path))
+        total_pg = len(doc)
+        start_pg = max(1, int(total_pg * 0.20))
+        for pno in range(start_pg, total_pg):
+            txt = unicodedata.normalize("NFC", doc[pno].get_text("text") or "")
+            txt = re.sub(r"([A-Za-z0-9\)\]\-,])-\s*\n\s*([A-Za-z0-9\(\[])", r"\1-\2", txt)
+            if REF_SEC.search(txt):
+                break
+            if not SYNTH_SEC.search(txt):
                 continue
-            cands = [m.group(0) for m in COMPLEX_TR_IUPAC.finditer(para)]
-            try:
-                cands.extend([c.text for c in Paragraph(para).cems])
-            except Exception:
-                pass
-            for raw_c in cands:
-                rn = re.sub(r"\s+", " ", raw_c.strip()).strip(".,;:")
-                if len(rn) < 12 or not re.search(r"\d", rn) or KNOWN_EXCLUDE.search(rn) or BARE_SCAFFOLD.search(rn):
+            for para in re.split(r"\n{2,}|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9])", txt):
+                para = re.sub(r"\s+", " ", para).strip()
+                if len(para) < 15 or len(para) > 500:
                     continue
-                if rn.count("(") != rn.count(")") or rn.lower() in seen:
-                    continue
-                if REAGENT_CTX.search(para) and not PRODUCT_CTX.search(para):
-                    continue
-                seen.add(rn.lower())
-                nn = quick_norm(rn)
-                smi = p_ops(py2opsin(chemical_name=nn, output_format="SMILES"))
-                if not smi and ai_n < 300:
-                    an = ask_ai(rn, para)
-                    ai_n += 1
-                    if an == "SKIP":
+                cands = [m.group(0) for m in COMPLEX_TR_IUPAC.finditer(para)]
+                try:
+                    cands.extend([c.text for c in Paragraph(para).cems])
+                except Exception:
+                    pass
+                for raw_c in cands:
+                    rn = re.sub(r"\s+", " ", raw_c.strip()).strip(".,;:")
+                    if len(rn) < 12 or not re.search(r"\d", rn) or KNOWN_EXCLUDE.search(rn) or BARE_SCAFFOLD.search(rn):
                         continue
-                    if an and len(an) >= 8:
-                        smi = p_ops(py2opsin(chemical_name=an, output_format="SMILES"))
-                        if smi:
-                            nn = an
-                if smi:
-                    recs.append({"tez_no": tez_no, "source": "IUPAC_TEXT", "raw_name": rn, "norm_name": nn, "smiles": smi})
-    cf.write_text(json.dumps(recs, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"  [HIBRIT YENI SENTEZ IUPAC] TR-{tez_no} -> {len(recs)} ozgun sentez SMILES bulundu (AI: {ai_n}).", flush=True)
+                    if rn.count("(") != rn.count(")") or rn.lower() in seen:
+                        continue
+                    if REAGENT_CTX.search(para) and not PRODUCT_CTX.search(para):
+                        continue
+                    seen.add(rn.lower())
+                    nn = quick_norm(rn)
+                    smi = p_ops(py2opsin(chemical_name=nn, output_format="SMILES"))
+                    if not smi and ai_n < 80:
+                        an = ask_ai(rn, para)
+                        ai_n += 1
+                        if an == "SKIP":
+                            continue
+                        if an and len(an) >= 8:
+                            smi = p_ops(py2opsin(chemical_name=an, output_format="SMILES"))
+                            if smi:
+                                nn = an
+                    if smi:
+                        recs.append({"tez_no": tez_no, "source": "IUPAC_TEXT", "raw_name": rn, "norm_name": nn, "smiles": smi})
+        cf.write_text(json.dumps(recs, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"  [HIBRIT YENI SENTEZ IUPAC] TR-{tez_no} -> {len(recs)} ozgun sentez SMILES bulundu (AI: {ai_n}).", flush=True)
+
+with ThreadPoolExecutor(max_workers=6) as pool:
+    list(pool.map(process_one_thesis, items))

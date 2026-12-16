@@ -82,7 +82,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start-year", type=int, default=2011)
     ap.add_argument("--end-year", type=int, default=2026)
-    ap.add_argument("--batch-size", type=int, default=25)
+    ap.add_argument("--batch-size", type=int, default=50)
     args = ap.parse_args()
 
     py_bin = str(Path.home() / "miniforge3/envs/chem_core/bin/python")
