@@ -4,7 +4,15 @@
 [![Lab Homepage](https://img.shields.io/static/v1?label=Lab&message=ODD+Lab&color=green)](https://kocabaslab.github.io)
 [![License: MIT & CC-BY 4.0](https://img.shields.io/static/v1?label=License&message=MIT+%26+CC-BY+4.0&color=lightgrey)](LICENSE)
 
-**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1984–2026)** archived in YÖKTEZ.
+**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983–2026)** archived in YÖKTEZ.
+
+---
+
+## Current Release Highlights (1983–2010 Curated Cohort)
+* **47,358 Unique Standardized Chemical Structures** deduplicated by `InChIKey` across three multimodal channels: Visual OCSR (`DECIMER 2.7`: **46,023**), Systematic IUPAC (`Ollama + OPSIN`: **1,169**), and Combinatorial Markush R-Group Enumeration (`RDKit molzip` + `MolScribe`: **166** unique scaffolds/analogs). *(Note: The 1983 archival baseline year contained 0 qualifying synthetic organic/medicinal chemistry dissertations).*
+* **30,922 Dark Chemical Space Compounds (65.3%):** Absent from both **PubChem** and **ChEMBL**, alongside **12,218** PubChem-only and **4,218** ChEMBL-indexed molecules.
+* **21,614 Unique Bemis–Murcko Scaffolds** (`Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx`) with a mean **QED score of 0.526** (`59.1%` with `QED >= 0.50`) and **90.8% PAINS-clean** drug-likeness profile.
+* **46,335 True 3D Conformers (`ETKDGv3` + `MMFF94`/`UFF`):** Exported in chunked 10,000-molecule files (`docs/data/TrChemAtlas_3D_Conformers_part*.sdf`) with verified 3D atomic coordinates (`RDKit 3D`) for direct molecular docking and 3Dmol.js visualization.
 
 ---
 
@@ -13,13 +21,13 @@ TrChemAtlas combines five complementary extraction channels across text, chemica
 1. **Local LLM Nomenclature Mining (`Ollama` + `qwen2.5:3b`):** Deterministic (`temperature: 0.0`) extraction of Turkish and English systematic IUPAC compound names from experimental synthesis sections (`src/iupac_ai_worker.py`).
 2. **Rule-Based Chemical NLP & Name-to-Structure (`ChemDataExtractor` + `py2opsin` / `OPSIN`):** Parses chemical paragraphs and converts systematic IUPAC names into canonical SMILES (`src/05_extract_2d_3d_smiles.py`).
 3. **Deep-Learning Optical Chemical Structure Recognition (`DECIMER 2.7` + `decimer-segmentation`):** Segments chemical structure diagrams from thesis figures and predicts SMILES strings directly from raster images (`decimer_biochem` environment).
-4. **Hybrid R-Group Table Extraction (`2_RGroup_RDKit_molzip`, 2010–2026 Cohort):** Detects substituent tables (`pdfplumber`), crops cells at 300 DPI, runs `MolScribe` in `ocsr_gpu` (`src/step3_molscribe_worker.py`), assembles products with RDKit `molzip` (`src/step3_runner.py`), and resolves cached name fallbacks via PubChem PUG-REST (`src/step3_pubchem.py`).
+4. **Hybrid R-Group Table Extraction (`Track_2_RGroup_RDKit_molzip`, 1983–2026 Cohort):** Detects substituent tables (`pdfplumber`), crops cells at 300 DPI, runs `MolScribe` in `ocsr_gpu` (`src/step3_molscribe_worker.py`), assembles products with RDKit `molzip` (`src/step3_runner.py`), and resolves cached name fallbacks via PubChem PUG-REST (`src/step3_pubchem.py`).
 5. **Cheminformatics Standardization & Novelty Validation (`RDKit` + `PubChem PUG-REST` + `ChEMBL`):** Deduplicates via InChIKey, computes physicochemical descriptors (MW, cLogP, TPSA, HBD/HBA, Lipinski Ro5), generates 2D SVGs / 3D conformers, and classifies novelty (`src/08_check_novelty_pubchem_chembl.py`).
 
 ---
 
 ## Computational Infrastructure & Resource Allocation
-The full 43-year corpus (1984-2026) pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
+The full 44-year corpus (1983-2026) pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
 
 | Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
 | :--- | :--- | :--- |
