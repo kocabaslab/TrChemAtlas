@@ -79,7 +79,7 @@ function open3D(i){
 ["q","nov","yr"].forEach(id=>document.getElementById(id).addEventListener("input",filter));
 document.getElementById("prev").onclick=()=>{if(page>1){page--;render()}};
 document.getElementById("next").onclick=()=>{page++;render()};
-Promise.all([fetch("data/molecules_part1.json").then(r=>r.json()),fetch("data/molecules_part2.json").then(r=>r.json())]).then(([d,d2])=>{d.molecules=(d.molecules||[]).concat(d2.molecules||[]);
+const PART_FILES=['molecules_part1.json', 'molecules_part2.json', 'molecules_part3.json', 'molecules_part4.json', 'molecules_part5.json', 'molecules_part6.json', 'molecules_part7.json', 'molecules_part8.json', 'molecules_part9.json', 'molecules_part10.json', 'molecules_part11.json', 'molecules_part12.json', 'molecules_part13.json', 'molecules_part14.json', 'molecules_part15.json', 'molecules_part16.json', 'molecules_part17.json', 'molecules_part18.json', 'molecules_part19.json'];Promise.all(PART_FILES.map(f=>fetch("data/"+f).then(r=>r.json()))).then(arr=>{const d=arr[0]||{};d.molecules=arr.flatMap(x=>x.molecules||[]);
   all=d.molecules||[];const s=d.summary||{};
   document.getElementById("kt").textContent=(s.total_molecules||all.length).toLocaleString();
   document.getElementById("kn").textContent=`${(s.novel_count||0).toLocaleString()} (${((s.novel_count/s.total_molecules)*100).toFixed(1)}%)`;
