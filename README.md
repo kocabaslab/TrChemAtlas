@@ -4,7 +4,7 @@
 [![Lab Homepage](https://img.shields.io/static/v1?label=Lab&message=ODD+Lab&color=green)](https://kocabaslab.github.io)
 [![License: MIT & CC-BY 4.0](https://img.shields.io/static/v1?label=License&message=MIT+%26+CC-BY+4.0&color=lightgrey)](LICENSE)
 
-**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983–2026)** archived in YÖKTEZ.
+**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Boğaziçi University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983–2026)** archived in YÖKTEZ.
 
 ---
 
@@ -70,8 +70,13 @@ TrChemAtlas/
 │   ├── step3_molscribe_worker.py
 │   ├── step3_pubchem.py
 │   ├── iupac_ai_worker.py          # Ollama (qwen2.5:3b) + OPSIN parallel worker
+│   ├── parse_sayfa1_rgroup.py      # Archived cohort R-Group parser
+│   ├── run_step3_archive_1984_2009.py # 1983–2009 archived R-Group recovery runner
+│   ├── fetch_1983_1984_catalog.py  # Early archival baseline catalog retriever
 │   ├── run_yearly_queue.py         # Automated multi-year batch orchestrator
-│   └── run_batch_with_eta.py       # Progress & ETA monitor
+│   ├── run_batch_with_eta.py       # Progress & ETA monitor
+│   ├── check_status.py             # Corpus-wide extraction & novelty auditor
+│   └── auto_github_sync.py         # Incremental portal & 3D SDF sync daemon
 ├── supplementary/                  # Publication supplementary tables & protocols
 ├── environment.yml                 # Core Conda environment (chem_core)
 ├── environment_decimer.yml         # Isolated DECIMER OCSR environment (decimer_biochem)
@@ -109,6 +114,12 @@ TrChemAtlas uses isolated Conda environments to prevent TensorFlow/CUDA dependen
    conda env create -f environment_decimer.yml
    conda activate decimer_biochem
    ```
+3. **Substituent Table OCSR Environment (`ocsr_gpu` — MolScribe):**
+   ```bash
+   conda create -n ocsr_gpu python=3.10 -y
+   conda activate ocsr_gpu
+   pip install molscribe torch torchvision
+   ```
 
 ### 4. Verify Installation
 ```bash
@@ -141,27 +152,40 @@ python src/04_extract_bioactivity_yields.py
 # 3. Validate chemical novelty against PubChem PUG-REST & ChEMBL APIs
 python src/08_check_novelty_pubchem_chembl.py
 
-# 4. Rebuild the 2D SVG / 3D SDF web portal bundle
+# 4. Compute Bemis-Murcko scaffolds, QED, PAINS & rebuild the 2D/3D web portal bundle
+python src/11_scaffold_qed_pains_figures.py
 python src/09_build_github_portal.py
 ```
 
 ---
 
-## Citation & Contact
-**Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
-Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
-Website: https://kocabaslab.github.io
+## Hybrid R-Group Table Extraction (`Track_2_RGroup_RDKit_molzip`, 1983–2026 Corpus)
 
-## Hybrid R-Group Table Extraction (Step 3, 2010-2026 Cohort)
+Across the 1983–2026 corpus, `step3_rgroup_molzip` in `src/05_extract_2d_3d_smiles.py` adds a hybrid R-group extraction channel exported under `Track_2_RGroup_RDKit_molzip`:
 
-Across the 1983–2026 corpus, `step3_rgroup_molzip` in `src/05_extract_2d_3d_smiles.py` adds a hybrid R-group extraction channel exported under `2_RGroup_RDKit_molzip`:
-
-- **Table detection and cropping (`src/step3_runner.py`, `chem_core`):** Scans PDFs with `pdfplumber`, normalizes substituent headers (`R1`-`R9`, including `RJ`/`RI`/`R!` and `RZ`), skips non-structural functional tables, and saves cell crops at 300 DPI.
-- **Substituent OCSR (`src/step3_molscribe_worker.py`, `ocsr_gpu`):** Runs `MolScribe` on cropped cells inside the isolated `ocsr_gpu` Conda environment.
-- **Combinatorial assembly (`src/step3_runner.py`, `chem_core`):** Normalizes single-fragment dummy-atom map numbers, joins core and R-group fragments with `RDKit molzip`, sanitizes products, and deduplicates canonical SMILES.
-- **Cached name fallback (`src/step3_pubchem.py`, `chem_core`):** Generates Turkish/English spelling variants for `name_fallback` entries, queries PubChem PUG-REST `/property/SMILES/TXT` with a 1.0 s delay, canonicalizes valid structures with RDKit, and caches lookups in `data/pubchem_name_cache.json`.
+* **Table detection and cropping (`src/step3_runner.py`, `chem_core`):** Scans PDFs with `pdfplumber`, normalizes substituent headers (`R1`–`R9`, including `RJ`/`RI`/`R!` and `RZ`), skips non-structural functional tables, and saves cell crops at 300 DPI.
+* **Substituent OCSR (`src/step3_molscribe_worker.py`, `ocsr_gpu`):** Runs `MolScribe` on cropped cells inside the isolated `ocsr_gpu` Conda environment.
+* **Combinatorial assembly (`src/step3_runner.py`, `chem_core`):** Normalizes single-fragment dummy-atom map numbers, joins core and R-group fragments with RDKit `molzip`, sanitizes products, and deduplicates canonical SMILES.
+* **Cached name fallback (`src/step3_pubchem.py`, `chem_core`):** Generates Turkish/English spelling variants for `name_fallback` entries, queries PubChem PUG-REST `/property/SMILES/TXT` with a 1.0 s delay, canonicalizes valid structures with RDKit, and caches lookups in `data/pubchem_name_cache.json`.
 
 ### Cohort Coverage
 
-- **1984-2009 (`ciktilar_1984`-`ciktilar_2009`):** Processed with IUPAC (`1_IUPAC_OPSIN`) and `DECIMER` visual OCSR only; source PDFs were removed after extraction to save disk space, and no intermediate Step 3 JSON or crop files remained.
-- **2010-2026:** Processed with IUPAC (`1_IUPAC_OPSIN`), hybrid Step 3 (`2_RGroup_RDKit_molzip`), and `DECIMER` visual OCSR.
+* **1983–2009 (`ciktilar_1983`–`ciktilar_2009`):** Processed with IUPAC (`1_IUPAC_OPSIN`), archival R-Group recovery (`src/run_step3_archive_1984_2009.py`, `src/parse_sayfa1_rgroup.py`), and DECIMER visual OCSR (`1983` contained 0 qualifying dissertations).
+* **2010–2026:** Processed with IUPAC (`1_IUPAC_OPSIN`), full table-cropping Step 3 (`Track_2_RGroup_RDKit_molzip`), and DECIMER visual OCSR.
+
+---
+
+## Citation & Contact
+**Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
+Department of Molecular Biology and Genetics, Boğaziçi University, İstanbul, Türkiye  
+Website: https://kocabaslab.github.io
+
+```bibtex
+@misc{trchematlas2026,
+  title        = {TrChemAtlas: Unlocking Four Decades of Synthetic Organic and Medicinal Chemistry from Turkish Dissertations},
+  author       = {Kocaba{\c{s}}, Fatih and {Organoid and Drug Discovery Laboratory (ODD Lab)}},
+  year         = {2026},
+  institution  = {Department of Molecular Biology and Genetics, Bo{\u{g}}azi{\c{c}}i University},
+  howpublished = {\url{https://github.com/kocabaslab/TrChemAtlas}}
+}
+```
