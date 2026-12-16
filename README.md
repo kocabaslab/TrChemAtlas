@@ -189,3 +189,46 @@ Website: https://kocabaslab.github.io
   howpublished = {\url{https://github.com/kocabaslab/TrChemAtlas}}
 }
 ```
+
+<!-- FIGURES_GALLERY_START -->
+## 📊 Publication Figures & Visual Overview (1983–2026)
+
+| Figure | Description |
+| :--- | :--- |
+| **Figure 1. Multimodal Extraction & Portal Architecture** | End-to-end 3-track extraction workflow (`Ollama + py2opsin`, `DECIMER 2.7`, `MolScribe + RDKit molzip`) across 7,945 curated synthetic chemistry theses (1983–2026). |
+| **Figure 2. Temporal Growth of Curated Dissertations** | 44-year longitudinal distribution of Turkish synthetic chemistry theses (1983–2026) stratified by Bioactive Drug Candidates (Cat I) and Novel Synthesis (Cat II). |
+| **Figure 3. Scaffold × Biological Target Cross-Matrix** | Co-occurrence heatmap across 14 privileged chemical scaffolds and 11 pharmacological targets highlighting the 84.03% unscreened white-space reservoir. |
+| **Figure 4. Chemical Novelty & Dark Chemical Space Growth** | Annual growth of unique standardized structures (`InChIKey`) categorized into Dark Chemical Space, PubChem-Only, and ChEMBL-Annotated subsets. |
+| **Figure 5. Physicochemical, QED & PAINS Drug-Likeness Profile** | Multi-panel distributions of Quantitative Estimate of Drug-likeness (QED), Molecular Weight (MW), lipophilicity (cLogP), and PAINS structural filter compliance. |
+| **Figure 6. Top 15 Bemis–Murcko Ring Scaffolds** | Most prevalent heterocyclic and aromatic core frameworks across the TrChemAtlas chemical space. |
+
+<p align="center">
+  <img src="figures/Figure_1_TrChemAtlas_Architecture_Schematic.png" alt="Figure 1: TrChemAtlas Architecture" width="92%"><br>
+  <em><b>Figure 1.</b> TrChemAtlas multimodal cheminformatics extraction and 2D/3D portal architecture (1983–2026).</em>
+</p>
+
+<p align="center">
+  <img src="figures/Figure_2_Temporal_Distribution_1983_2026.png" alt="Figure 2: Temporal Growth 1983-2026" width="92%"><br>
+  <em><b>Figure 2.</b> Temporal distribution of curated synthetic chemistry dissertations in Türkiye (1983–2026).</em>
+</p>
+
+<p align="center">
+  <img src="figures/Figure_3_Scaffold_Target_Heatmap.png" alt="Figure 3: Scaffold Target Heatmap" width="92%"><br>
+  <em><b>Figure 3.</b> Scaffold × biological target cross-matrix across 14 privileged scaffolds and 11 targets.</em>
+</p>
+
+<p align="center">
+  <img src="figures/Figure_4_Temporal_Novelty_Growth.png" alt="Figure 4: Temporal Novelty Growth" width="92%"><br>
+  <em><b>Figure 4.</b> Temporal growth and chemical novelty breakdown of unique extracted structures.</em>
+</p>
+
+<p align="center">
+  <img src="figures/Figure_5_Physicochemical_QED_PAINS.png" alt="Figure 5: QED and PAINS Profile" width="96%"><br>
+  <em><b>Figure 5.</b> Physicochemical distributions (QED, MW, cLogP) and PAINS filter compliance (Panels A–D).</em>
+</p>
+
+<p align="center">
+  <img src="figures/Figure_6_Top_Murcko_Scaffolds.png" alt="Figure 6: Top 15 Murcko Scaffolds" width="92%"><br>
+  <em><b>Figure 6.</b> Top 15 Bemis–Murcko ring scaffolds across Turkish chemistry dissertations.</em>
+</p>
+<!-- FIGURES_GALLERY_END -->
