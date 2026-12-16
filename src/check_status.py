@@ -12,7 +12,7 @@ done_files = sorted(supp.glob("Novelty_*_Molecules.xlsx"), key=lambda f: f.stat(
 done_set = {int(f.name.split("_")[1]) for f in done_files}
 
 recent = [f for f in done_files if int(f.name.split("_")[1]) >= 1998]
-rem_years = [y for y in range(1998, 2022) if y not in done_set and (tez_root / str(y)).exists()]
+rem_years = [y for y in range(1984, 2027) if y not in done_set and (tez_root / str(y)).exists()]
 rem_pdfs = sum(len(list((tez_root / str(y)).glob("*.pdf"))) for y in rem_years)
 
 if len(recent) >= 2:

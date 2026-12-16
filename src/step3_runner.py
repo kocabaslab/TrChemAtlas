@@ -46,6 +46,9 @@ def scan_pdf(pdf_path, tez_dir):
                         if bbox is None or c_i >= len(headers):
                             continue
                         png = crop_dir / f"p{page_idx}_t{t_idx}_r{r_i}_c{c_i}_{headers[c_i]}.png"
+                        png = Path(png)
+                        png = png.with_name(re.sub(r"[^A-Za-z0-9._-]", "_", png.name)[:120])
+                        png.parent.mkdir(parents=True, exist_ok=True)
                         page.crop(bbox).to_image(resolution=300).save(png)
                         crops[f"{r_i}:{c_i}"] = str(png)
                 extracted.append({
@@ -66,7 +69,7 @@ def _prep_core(smi):
     if mol is None or len(Chem.GetMolFrags(mol)) != 1:
         return None, []
     dummies = [a for a in mol.GetAtoms() if a.GetAtomicNum() == 0]
-    if not dummies:
+    if not dummies or any(a.GetDegree() != 1 for a in dummies):
         return None, []
     maps = []
     for idx, atom in enumerate(dummies, start=1):
@@ -155,7 +158,20 @@ def build_molzip(per_tez_dir):
                                 used_parts.append(f"{hdr}={frag_smi}")
                             if not ok:
                                 continue
-                            comb = Chem.molzip(rw.GetMol())
+                            merged = rw.GetMol()
+                            by_map = {}
+                            for a in merged.GetAtoms():
+                                if a.GetAtomicNum() == 0 and a.GetAtomMapNum() > 0:
+                                    by_map.setdefault(a.GetAtomMapNum(), []).append(a)
+                            valid_zip = all(
+                                len(pair) == 2
+                                and all(x.GetDegree() == 1 for x in pair)
+                                and pair[0].GetBonds()[0].GetBondType() == pair[1].GetBonds()[0].GetBondType()
+                                for pair in by_map.values()
+                            )
+                            if not valid_zip:
+                                continue
+                            comb = Chem.molzip(merged)
                             Chem.SanitizeMol(comb)
                             comb = Chem.RemoveHs(comb)
                             smi = Chem.MolToSmiles(comb, canonical=True)
@@ -218,6 +234,13 @@ if __name__ == "__main__":
         for item in json.loads(sys.argv[3]):
             tdir = per_tez / f"TR-{item['tez_no']}"
             tdir.mkdir(parents=True, exist_ok=True)
-            scan_pdf(item["path"], tdir)
+            try:
+                scan_pdf(item["path"], tdir)
+            except Exception as exc:
+                print(f"[ADIM 3 UYARI] {item.get('tez_no', item['path'])} atlandi: {exc}", flush=True)
+                tdir.mkdir(parents=True, exist_ok=True)
+                raw_f = tdir / ".step3_rgroup_raw.json"
+                if not raw_f.exists():
+                    raw_f.write_text("[]", encoding="utf-8")
     elif mode == "zip":
         build_molzip(per_tez)
