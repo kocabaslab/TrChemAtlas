@@ -1,157 +1,35 @@
-# TrChemAtlas: Unlocking Four Decades of Synthetic Organic and Medicinal Chemistry from Turkish Dissertations
+# TrChemAtlas: Turkish Dissertation Chemistry Atlas
 
-[![Interactive 2D/3D Portal](https://img.shields.io/static/v1?label=Portal&message=2D%2F3D&color=blue)](https://kocabaslab.github.io/TrChemAtlas/)
-[![Lab Homepage](https://img.shields.io/static/v1?label=Lab&message=ODD+Lab&color=green)](https://kocabaslab.github.io)
-[![License: MIT & CC-BY 4.0](https://img.shields.io/static/v1?label=License&message=MIT+%26+CC-BY+4.0&color=lightgrey)](LICENSE)
+An open cheminformatics resource from the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabaş Laboratory)**, Boğaziçi University, curating structures, reaction yields, and bioactivity data from **7,945 Turkish dissertations (1983–2026)** in YÖKTEZ.
 
-**TrChemAtlas** is an open-science cheminformatics curation and multimodal structure-extraction framework developed by the **Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)** at the Department of Molecular Biology and Genetics, Bogazici University. It recovers unindexed chemical structures (*dark chemical space*), reaction yields, and biological activity endpoints from **7,945 Turkish synthetic organic and medicinal chemistry dissertations (1983–2026)** archived in YÖKTEZ.
-
----
+## Direct Data & 3D Conformer Downloads (`ETKDGv3`, 10k/file)
+* **Master Database (`.xlsx`):** [TrChemAtlas_Extracted_Database.xlsx](docs/data/TrChemAtlas_Extracted_Database.xlsx)
+* **3D SDF Part 1 (`1–10,000`):** [TrChemAtlas_3D_Conformers_part1.sdf](docs/data/TrChemAtlas_3D_Conformers_part1.sdf)
+* **3D SDF Part 2 (`10,001–20,000`):** [TrChemAtlas_3D_Conformers_part2.sdf](docs/data/TrChemAtlas_3D_Conformers_part2.sdf)
+* **3D SDF Part 3 (`20,001–30,000`):** [TrChemAtlas_3D_Conformers_part3.sdf](docs/data/TrChemAtlas_3D_Conformers_part3.sdf)
+* **3D SDF Part 4 (`30,001–40,000`):** [TrChemAtlas_3D_Conformers_part4.sdf](docs/data/TrChemAtlas_3D_Conformers_part4.sdf)
+* **3D SDF Part 5 (`40,001–46,335`):** [TrChemAtlas_3D_Conformers_part5.sdf](docs/data/TrChemAtlas_3D_Conformers_part5.sdf)
 
 ## Current Release Highlights (1983–2010 Curated Cohort)
-* **47,358 Unique Standardized Chemical Structures** deduplicated by `InChIKey` across three multimodal channels: Visual OCSR (`DECIMER 2.7`: **46,023**), Systematic IUPAC (`Ollama + OPSIN`: **1,169**), and Combinatorial Markush R-Group Enumeration (`RDKit molzip` + `MolScribe`: **166** unique scaffolds/analogs). *(Note: The 1983 archival baseline year contained 0 qualifying synthetic organic/medicinal chemistry dissertations).*
+* **47,358 Unique Standardized Structures** deduplicated by `InChIKey` across Visual OCSR (`DECIMER 2.7`: **46,023**), Systematic IUPAC (`Ollama + OPSIN`: **1,169**), and Combinatorial Markush R-Group Enumeration (`RDKit molzip` + `MolScribe`: **166**). *(1983 baseline year contained 0 qualifying dissertations).*
 * **30,922 Dark Chemical Space Compounds (65.3%):** Absent from both **PubChem** and **ChEMBL**, alongside **12,218** PubChem-only and **4,218** ChEMBL-indexed molecules.
-* **21,614 Unique Bemis–Murcko Scaffolds** (`Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx`) with a mean **QED score of 0.526** (`59.1%` with `QED >= 0.50`) and **90.8% PAINS-clean** drug-likeness profile.
-* **46,335 True 3D Conformers (`ETKDGv3` + `MMFF94`/`UFF`):** Exported in chunked 10,000-molecule files (`docs/data/TrChemAtlas_3D_Conformers_part*.sdf`) with verified 3D atomic coordinates (`RDKit 3D`) for direct molecular docking and 3Dmol.js visualization.
+* **21,614 Unique Bemis–Murcko Scaffolds** (`Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx`) with mean **QED 0.526** (`59.1%` with `QED >= 0.50`) and **90.8% PAINS-clean** profile.
+* **46,335 True 3D Conformers (`ETKDGv3` + `MMFF94`/`UFF`):** Exported in 10,000-molecule chunks (`docs/data/TrChemAtlas_3D_Conformers_part*.sdf`) for molecular docking and 3Dmol.js visualization.
 
----
+## Extraction Architecture & Dataset Schema
+1. **IUPAC Mining (`Ollama` `qwen2.5:3b` + `py2opsin`/`OPSIN`):** Extracts systematic compound names and converts them to canonical SMILES (`src/iupac_ai_worker.py`, `src/05_extract_2d_3d_smiles.py`).
+2. **Visual OCSR (`DECIMER 2.7` + `decimer-segmentation`):** Segments structure diagrams and predicts SMILES in `decimer_biochem`.
+3. **Hybrid R-Group Enumeration (`Track_2_RGroup_RDKit_molzip`, 1983–2026 Cohort):** Crops substituent tables, runs `MolScribe` in `ocsr_gpu` (`src/step3_molscribe_worker.py`), and assembles combinatorial analogs with RDKit `molzip` (`src/step3_runner.py`, `src/parse_sayfa1_rgroup.py`, `src/run_step3_archive_1984_2009.py`).
+4. **Standardization & Novelty (`RDKit` + `PubChem` + `ChEMBL`):** Deduplicates via `InChIKey`, computes `MW`, `cLogP`, `TPSA`, `HBD`, `HBA`, `QED`, `PAINS`, embeds 3D coordinates, and classifies novelty (`src/08_check_novelty_pubchem_chembl.py`, `src/11_scaffold_qed_pains_figures.py`).
 
-## Multimodal Extraction Architecture
-TrChemAtlas combines five complementary extraction channels across text, chemical nomenclature, and raster dissertation figures:
-1. **Local LLM Nomenclature Mining (`Ollama` + `qwen2.5:3b`):** Deterministic (`temperature: 0.0`) extraction of Turkish and English systematic IUPAC compound names from experimental synthesis sections (`src/iupac_ai_worker.py`).
-2. **Rule-Based Chemical NLP & Name-to-Structure (`ChemDataExtractor` + `py2opsin` / `OPSIN`):** Parses chemical paragraphs and converts systematic IUPAC names into canonical SMILES (`src/05_extract_2d_3d_smiles.py`).
-3. **Deep-Learning Optical Chemical Structure Recognition (`DECIMER 2.7` + `decimer-segmentation`):** Segments chemical structure diagrams from thesis figures and predicts SMILES strings directly from raster images (`decimer_biochem` environment).
-4. **Hybrid R-Group Table Extraction (`Track_2_RGroup_RDKit_molzip`, 1983–2026 Cohort):** Detects substituent tables (`pdfplumber`), crops cells at 300 DPI, runs `MolScribe` in `ocsr_gpu` (`src/step3_molscribe_worker.py`), assembles products with RDKit `molzip` (`src/step3_runner.py`), and resolves cached name fallbacks via PubChem PUG-REST (`src/step3_pubchem.py`).
-5. **Cheminformatics Standardization & Novelty Validation (`RDKit` + `PubChem PUG-REST` + `ChEMBL`):** Deduplicates via InChIKey, computes physicochemical descriptors (MW, cLogP, TPSA, HBD/HBA, Lipinski Ro5), generates 2D SVGs / 3D conformers, and classifies novelty (`src/08_check_novelty_pubchem_chembl.py`).
-
----
-
-## Computational Infrastructure & Resource Allocation
-The full 44-year corpus (1983-2026) pipeline was benchmarked and executed on a local workstation configured for hybrid CPU/GPU throughput:
-
-| Subsystem | Hardware / Runtime Specification | Pipeline Role & Resource Allocation |
-| :--- | :--- | :--- |
-| **CPU** | **Intel Core i7-14700F** (20 Cores / **28 Threads**) | Parallel PDF parsing (`PyMuPDF`), `py2opsin` JVM workers, and `RDKit` standardization via `ProcessPoolExecutor` |
-| **System RAM** | **62 GiB DDR5** | In-memory caching of high-DPI page renders, multi-year novelty deduplication, and JSON/SDF portal compilation |
-| **GPU** | **NVIDIA GeForce GTX 1050 Ti (4 GB VRAM)** | CUDA-accelerated `DECIMER 2.7` OCSR inference and `Ollama` (`qwen2.5:3b`, 1.9 GB weights) token generation |
-| **Local LLM Server** | **Ollama (`qwen2.5:3b`)** | Serves local REST inference (`localhost:11434`) with zero external cloud data transfer |
-
----
-
-## Repository Structure
-```text
-TrChemAtlas/
-├── docs/                           # GitHub Pages 2D/3D interactive web portal
-│   ├── index.html                  # Standalone frontend (TailwindCSS + 3Dmol.js)
-│   └── data/                       # Portal datasets (JSON, 3D SDF, Excel)
-├── src/                            # Reproducible 9-stage Python & worker pipeline
-│   ├── 01_curate_thesis_catalog.py
-│   ├── 02_build_scaffold_target_matrix.py
-│   ├── 03_download_thesis_pdfs.py
-│   ├── 04_extract_bioactivity_yields.py
-│   ├── 05_extract_2d_3d_smiles.py
-│   ├── 06_generate_figures_and_schematic.py
-│   ├── 07_translate_supplementary_to_english.py
-│   ├── 08_check_novelty_pubchem_chembl.py
-│   ├── 09_build_github_portal.py
-│   ├── 10_extract_compound_bioactivity_links.py
-│   ├── 11_scaffold_qed_pains_figures.py
-│   ├── step3_runner.py
-│   ├── step3_molscribe_worker.py
-│   ├── step3_pubchem.py
-│   ├── iupac_ai_worker.py          # Ollama (qwen2.5:3b) + OPSIN parallel worker
-│   ├── run_yearly_queue.py         # Automated multi-year batch orchestrator
-│   └── run_batch_with_eta.py       # Progress & ETA monitor
-├── supplementary/                  # Publication supplementary tables & protocols
-├── environment.yml                 # Core Conda environment (chem_core)
-├── environment_decimer.yml         # Isolated DECIMER OCSR environment (decimer_biochem)
-├── requirements.txt                # Consolidated pip dependency list
-└── LICENSE                         # MIT (Code) & CC-BY 4.0 (Datasets)
-```
-
----
-
-## Installation & Setup
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/kocabaslab/TrChemAtlas.git
-cd TrChemAtlas
-```
-
-### 2. Install Local LLM Server (`Ollama` + `qwen2.5:3b`)
-```bash
-curl -fsSL https://ollama.com/install.sh | sh
-ollama pull qwen2.5:3b
-```
-
-### 3. Create the Isolated Conda Environments
-TrChemAtlas uses isolated Conda environments to prevent TensorFlow/CUDA dependency conflicts with RDKit, Java/OPSIN, and Playwright:
-
-1. **Core Cheminformatics, Scraper & IUPAC/OPSIN Environment (`chem_core`):**
-   ```bash
-   conda env create -f environment.yml
-   conda activate chem_core
-   playwright install chromium
-   ```
-2. **Optical Chemical Structure Recognition Environment (`decimer_biochem` — DECIMER 2.7 + Segmentation):**
-   ```bash
-   conda env create -f environment_decimer.yml
-   conda activate decimer_biochem
-   ```
-
-### 4. Verify Installation
-```bash
-conda activate chem_core
-python -c "import rdkit, pandas, fitz, py2opsin, chemdataextractor; print('chem_core ready! RDKit:', rdkit.__version__)"
-ollama list | grep qwen2.5
-```
-
----
-
-## Usage & Reproducing the Pipeline
-
-### A. Launch the Interactive 2D/3D Web Portal Locally
-```bash
-python3 -m http.server 8080 --directory docs
-```
-Open **`http://localhost:8080`** in your browser to search molecules, filter dark chemical space compounds, and render 3D structures.
-
-### B. Execute the Extraction & Novelty Pipeline
-Place dissertation PDF files inside `tezler/<YEAR>/` (named `<THESIS_ID>.pdf`) and run:
-```bash
-# 1. Curate YÖKTEZ metadata & scaffold-target matrices
-python src/01_curate_thesis_catalog.py
-python src/02_build_scaffold_target_matrix.py
-
-# 2. Extract IUPAC (Ollama + OPSIN) & visual (DECIMER) SMILES + bioactivity/yields
-python src/05_extract_2d_3d_smiles.py --year 2025
-python src/04_extract_bioactivity_yields.py
-
-# 3. Validate chemical novelty against PubChem PUG-REST & ChEMBL APIs
-python src/08_check_novelty_pubchem_chembl.py
-
-# 4. Rebuild the 2D SVG / 3D SDF web portal bundle
-python src/09_build_github_portal.py
-```
-
----
+## Environments & Quickstart
+* `chem_core`: Core cheminformatics, `RDKit`, `py2opsin`, `PyMuPDF`, and Playwright (`environment.yml`).
+* `decimer_biochem`: Isolated `DECIMER 2.7` visual OCSR environment (`environment_decimer.yml`).
+* `ocsr_gpu`: Isolated `MolScribe` substituent table OCSR environment (`pip install molscribe torch torchvision`).
+* **Local Portal:** Run `python3 -m http.server 8080 --directory docs` and open `localhost:8080`.
+* **Pipeline:** Run `src/01_curate_thesis_catalog.py` through `src/11_scaffold_qed_pains_figures.py`, or launch `src/run_yearly_queue.py` and `src/auto_github_sync.py` for automated multi-year processing.
 
 ## Citation & Contact
-**Organoid and Drug Discovery Laboratory (ODD Lab | Kocabas Laboratory)**  
-Department of Molecular Biology and Genetics, Bogazici University, Istanbul, Turkiye  
-Website: https://kocabaslab.github.io
-
-## Hybrid R-Group Table Extraction (Step 3, 2010-2026 Cohort)
-
-Starting with the 2010 cohort, `step3_rgroup_molzip` in `src/05_extract_2d_3d_smiles.py` adds a hybrid R-group extraction channel exported under `2_RGroup_RDKit_molzip`:
-
-- **Table detection and cropping (`src/step3_runner.py`, `chem_core`):** Scans PDFs with `pdfplumber`, normalizes substituent headers (`R1`-`R9`, including `RJ`/`RI`/`R!` and `RZ`), skips non-structural functional tables, and saves cell crops at 300 DPI.
-- **Substituent OCSR (`src/step3_molscribe_worker.py`, `ocsr_gpu`):** Runs `MolScribe` on cropped cells inside the isolated `ocsr_gpu` Conda environment.
-- **Combinatorial assembly (`src/step3_runner.py`, `chem_core`):** Normalizes single-fragment dummy-atom map numbers, joins core and R-group fragments with `RDKit molzip`, sanitizes products, and deduplicates canonical SMILES.
-- **Cached name fallback (`src/step3_pubchem.py`, `chem_core`):** Generates Turkish/English spelling variants for `name_fallback` entries, queries PubChem PUG-REST `/property/SMILES/TXT` with a 1.0 s delay, canonicalizes valid structures with RDKit, and caches lookups in `data/pubchem_name_cache.json`.
-
-### Cohort Coverage
-
-- **1984-2009 (`ciktilar_1984`-`ciktilar_2009`):** Processed with IUPAC (`1_IUPAC_OPSIN`) and `DECIMER` visual OCSR only; source PDFs were removed after extraction to save disk space, and no intermediate Step 3 JSON or crop files remained.
-- **2010-2026:** Processed with IUPAC (`1_IUPAC_OPSIN`), hybrid Step 3 (`2_RGroup_RDKit_molzip`), and `DECIMER` visual OCSR.
+**Organoid and Drug Discovery Laboratory (ODD Lab | Kocabaş Laboratory)**  
+Department of Molecular Biology and Genetics, Boğaziçi University, İstanbul, Türkiye  
+Repository: `kocabaslab/TrChemAtlas` | Lab Portal: `kocabaslab.github.io`
