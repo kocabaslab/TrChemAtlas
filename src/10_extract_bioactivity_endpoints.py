@@ -59,7 +59,7 @@ def parse_bioactivity_pdf(args):
     records = []
     try:
         doc = pymupdf.open(pdf_path)
-        pages_txt = [(i + 1, p.get_text("text")) for i, p in enumerate(doc)]
+        pages_txt = [(i + 1, p.get_text("text") or "") for i, p in enumerate(doc)]
         doc.close()
     except Exception:
         return tno, records
@@ -119,9 +119,7 @@ def parse_bioactivity_pdf(args):
 
 def main():
     if not DB_XLSX.exists():
-        print("[!] TrChemAtlas_Extracted_Database.xlsx bulunamadi.")
         return
-
     db = pd.read_excel(DB_XLSX)
     t_col = next((c for c in db.columns if "thesis" in c.lower() or "tez" in c.lower()), "thesis_id")
     s_col = next((c for c in db.columns if "smiles" in c.lower()), "smiles")
@@ -133,9 +131,7 @@ def main():
     db["tno"] = db[t_col].astype(str).apply(lambda x: re.sub(r"\D", "", x))
     extracted_tnos = set(db["tno"].unique())
 
-    thesis_formula_map = {}
-    thesis_mols_list = {}
-    thesis_page_map = {}
+    thesis_formula_map, thesis_mols_list, thesis_page_map = {}, {}, {}
     for idx, row in enumerate(db.itertuples()):
         tno = getattr(row, "tno")
         smi = str(getattr(row, s_col, "")).strip()
@@ -150,10 +146,9 @@ def main():
             except Exception:
                 pass
         mol = Chem.MolFromSmiles(smi)
-        if mol is None:
-            continue
-        form = rdMolDescriptors.CalcMolFormula(mol)
-        thesis_formula_map.setdefault(tno, {}).setdefault(form, []).append((mol_id, smi, ik, yr))
+        if mol is not None:
+            form = rdMolDescriptors.CalcMolFormula(mol)
+            thesis_formula_map.setdefault(tno, {}).setdefault(form, []).append((mol_id, smi, ik, yr))
 
     code_bridge = {}
     if S5_XLSX.exists():
@@ -184,11 +179,9 @@ def main():
 
     pdf_map = index_pdfs()
     to_scan = [(tno, pdf_map[tno]) for tno in sorted(extracted_tnos) if tno in pdf_map and tno not in cache]
-    print(f"[*] Biyoaktivite icin taranacak yeni tez PDF sayisi: {len(to_scan):,} (Onbellekte hazir: {len(cache):,})")
-
     if to_scan:
         with ProcessPoolExecutor(max_workers=4) as ex, CACHE_PATH.open("a", encoding="utf-8") as cf:
-            for tno, recs in ex.map(parse_bioactivity_pdf, to_scan, chunksize=10):
+            for tno, recs in ex.map(parse_bioactivity_pdf, to_scan, chunksize=12):
                 cache[tno] = recs
                 cf.write(json.dumps({"tno": tno, "records": recs}, ensure_ascii=False) + "\n")
 
@@ -216,26 +209,18 @@ def main():
                 mol_id, smi, ik, yr = m_list[0]
                 conf = "Single_Molecule_Thesis"
             elif m_list:
-                mol_id, smi, ik, yr = m_list[0][0], m_list[0][1], m_list[0][2], m_list[0][3]
+                mol_id, smi, ik, yr = m_list[0]
                 conf = f"Thesis_Series_Pool ({len(m_list)} mols)"
             else:
                 mol_id, smi, ik, yr, conf = "", "", "", "", "Unmatched"
 
             rows.append({
-                "Year": yr,
-                "Thesis_ID": f"TR-{tno}",
-                "Record_Role": r["record_role"],
-                "Molecule_ID": mol_id,
-                "Canonical_SMILES": smi,
-                "InChIKey": ik,
-                "Match_Confidence": conf,
-                "Compound_Label": r["compound_label"],
-                "Biological_Target": r["biological_target"],
-                "Endpoint_Type": r["endpoint_type"],
-                "Potency_Value": r["potency_value"],
-                "Unit": r["unit"],
-                "Page": pno,
-                "Context_Snippet": r["context_snippet"],
+                "Year": yr, "Thesis_ID": f"TR-{tno}", "Record_Role": r["record_role"],
+                "Molecule_ID": mol_id, "Canonical_SMILES": smi, "InChIKey": ik,
+                "Match_Confidence": conf, "Compound_Label": r["compound_label"],
+                "Biological_Target": r["biological_target"], "Endpoint_Type": r["endpoint_type"],
+                "Potency_Value": r["potency_value"], "Unit": r["unit"],
+                "Page": pno, "Context_Snippet": r["context_snippet"],
             })
 
     df_s6 = pd.DataFrame(rows)
@@ -255,14 +240,12 @@ def main():
             {"Metric": "Thesis-Series Linked Records", "Count": int(df_s6["Match_Confidence"].str.startswith("Thesis_Series_Pool").sum())},
         ])
     else:
-        targ_df = pd.DataFrame()
-        cov_df = pd.DataFrame()
+        targ_df, cov_df = pd.DataFrame(), pd.DataFrame()
 
     with pd.ExcelWriter(OUT_S6, engine="openpyxl") as writer:
         df_s6.to_excel(writer, sheet_name="Bioactivity_Endpoints", index=False)
         targ_df.to_excel(writer, sheet_name="Target_Summary", index=False)
         cov_df.to_excel(writer, sheet_name="Coverage_Summary", index=False)
-
     print(f"[+] S6 Tamamlandi -> {OUT_S6}")
     if not cov_df.empty:
         print(cov_df.to_string(index=False))
