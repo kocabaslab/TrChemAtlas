@@ -26,6 +26,15 @@
 
 ---
 
+## Supplementary Publication Tables (`supplementary/`)
+
+- **Table S1 (`Supplementary_Table_S1_Curated_7945_Theses.xlsx`):** Master metadata for 7,945 curated Turkish chemistry dissertations (1983–2026).
+- **Table S2 (`Supplementary_Table_S2_Statistical_Summary.xlsx`):** Longitudinal, institutional, and novelty breakdown across extraction channels.
+- **Table S3 (`Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx`):** 21,614 unique Bemis–Murcko scaffolds, QED drug-likeness scores, Ro5 properties, and PAINS alerts.
+- **Table S4 (`Supplementary_Table_S4_Scaffold_Target_Matrix.xlsx`):** Three-sheet matrix covering 14 scaffolds × 11 pharmacological targets with SMARTS-verified unique molecule counts, decade trends, and top 250 RDKit Murcko cores.
+- **Table S5 (`Supplementary_Table_S5_Chemical_Characterization.xlsx`):** 16,226 experimental spectroscopic blocks and 781 SMILES-linked structures (`1H NMR`, `13C NMR`, `FTIR`, `HRMS/MS`, yields, melting points).
+- **Table S6 (`Supplementary_Table_S6_Compound_Bioactivity_Links.xlsx`):** 346 quantitative bioactivity endpoints (`IC50`, `Ki`, `MIC`, `EC50`, `LC50`) separating thesis-synthesized compounds (236) from reference controls.
+
 ## Multimodal Extraction Architecture
 TrChemAtlas combines five complementary extraction channels across text, chemical nomenclature, and raster dissertation figures:
 1. **Local LLM Nomenclature Mining (`Ollama` + `qwen2.5:3b`):** Deterministic (`temperature: 0.0`) extraction of Turkish and English systematic IUPAC compound names from experimental synthesis sections (`src/iupac_ai_worker.py`).
@@ -58,13 +67,13 @@ TrChemAtlas/
 │   ├── 01_curate_thesis_catalog.py
 │   ├── 02_build_scaffold_target_matrix.py
 │   ├── 03_download_thesis_pdfs.py
-│   ├── 04_extract_bioactivity_yields.py
+│   ├── 04_extract_chemical_characterization.py
 │   ├── 05_extract_2d_3d_smiles.py
 │   ├── 06_generate_figures_and_schematic.py
 │   ├── 07_translate_supplementary_to_english.py
 │   ├── 08_check_novelty_pubchem_chembl.py
 │   ├── 09_build_github_portal.py
-│   ├── 10_extract_compound_bioactivity_links.py
+│   ├── 10_extract_bioactivity_endpoints.py
 │   ├── 11_scaffold_qed_pains_figures.py
 │   ├── step3_runner.py
 │   ├── step3_molscribe_worker.py
@@ -147,7 +156,8 @@ python src/02_build_scaffold_target_matrix.py
 
 # 2. Extract IUPAC (Ollama + OPSIN) & visual (DECIMER) SMILES + bioactivity/yields
 python src/05_extract_2d_3d_smiles.py --year 2025
-python src/04_extract_bioactivity_yields.py
+python src/04_extract_chemical_characterization.py
+python src/10_extract_bioactivity_endpoints.py
 
 # 3. Validate chemical novelty against PubChem PUG-REST & ChEMBL APIs
 python src/08_check_novelty_pubchem_chembl.py
