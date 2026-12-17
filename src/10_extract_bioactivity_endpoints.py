@@ -21,13 +21,15 @@ ENDPOINT_RE = re.compile(
     re.I
 )
 TARGET_PAT = re.compile(
-    r"\b(hCA\s*I{1,2}|CA\s*I{1,2}|karbonik\s+anhidraz\s*I{0,2}|AChE|BChE|asetilkolinesteraz|bütirilkolinesteraz|α-glikozidaz|alfa-glikozidaz|alpha-glucosidase|tirozinaz|tyrosinase|üreaz|urease|ksantin\s+oksidaz|glutatyon\s+redüktaz|aldolaz\s+redüktaz|paraoksonaz|PON1|COX-[12]|LOX|VEGFR-?2|EGFR|CDK\d?|kinaz|kinase|MCF-7|MDA-MB-231|A549|HeLa|HT-29|HCT-116|PC-3|DU-145|HepG2|Caco-2|SH-SY5Y|L929|HEK-293|BEAS-2B|S\.\s*aureus|E\.\s*coli|P\.\s*aeruginosa|B\.\s*subtilis|C\.\s*albicans|M\.\s*tuberculosis|DPPH|ABTS|FRAP)\b",
+    r"\b(hCA\s*I{1,2}|CA\s*I{1,2}|karbonik\s+anhidraz\s*I{0,2}|AChE|BChE|asetilkolinesteraz|bütirilkolinesteraz|α-glikozidaz|alfa-glikozidaz|alpha-glucosidase|tirozinaz|tyrosinase|üreaz|urease|ksantin\s+oksidaz|glutatyon\s+redüktaz|aldolaz\s+redüktaz|paraoksonaz|PON1|COX-[12]|LOX|VEGFR-?2|EGFR|CDK\d?|kinaz|kinase|MCF-7|MDA-MB-231|A549|HeLa|HT-29|HCT-116|PC-3|DU-145|HepG2|Caco-2|SH-SY5Y|L929|HEK-293|BEAS-2B|S\.\s*aureus|E\.\s*coli|P\.\s*aeruginosa|B\.\s*subtilis|C\.\s*albicans|M\.\s*tuberculosis|Enterococcus|Klebsiella|Acinetobacter|Plasmodium\s+falciparum|P\.\s*falciparum|Trypanosoma\s+brucei|T\.\s*b\.\s*rhodesiense|Leishmania|DPPH|ABTS|FRAP|antimalaryal|antileishmanial|antiviral|antibakteriyel|antifungal|sitotoksik)\b",
     re.I
 )
 COMP_PAT = re.compile(
-    r"(?:\b(?:bileşik|compound|türev(?:i)?|derivative|kodlu|numaralı|no\.?)\s*([0-9]{1,3}[a-zA-Z]{0,2})\b|\b([0-9]{1,2}[a-z])\b(?=\s*(?:bileşiği|türevi|için|ile|nolu|kodlu|:|\(|IC|Ki|MIC|EC)))",
+    r"(?:\[?\b(?:bileşik|compound|formül|formula|türev(?:i)?|derivative|ligand|kompleks|complex|kodlu|numaralı|no\.?)\s*([0-9]{1,3}[a-zA-Z]{0,2})\b\]?|\b([0-9]{1,2}[a-z])\b(?=[’']?(?:nın|nin|nun|nün|ın|in|un|ün|ye|ya|e|a|da|de|ta|te)?\s*(?:bileşiği|türevi|için|ile|nolu|kodlu|:|\(|IC|Ki|MIC|EC)))",
     re.I
 )
+LIT_CIT_RE = re.compile(r"(?:ve\s+ark\.|et\s+al\.|\((?:19|20)\d{2}\)|bildirmişlerdir|rapor\s+edilmiştir|saptamışlardır)", re.I)
+STD_DRUG_RE = re.compile(r"\b(albendazol|mebendazol|pentamidin|metronidazol|kuinakrin|kinakrin|takrin|tacrine|galantamin|donepezil|asetazolamid|acetazolamide|akarboz|acarbose|kojik\s+asit|doksorubisin|doxorubicin|sisplatin|cisplatin|5-fluorourasil|askorbik\s+asit|trolox|BHT|BHA|α-tokoferol|ampisilin|siprofloksasin|gentamisin|flukonazol|ketokonazol|amfoterisin)\b", re.I)
 FORMULA_RE = re.compile(r"\b(C\d{1,3}H\d{1,3}(?:[A-Z][a-z]?\d{0,3})*)\b")
 BAD_CODES = {"1H", "13C", "19F", "31P", "00", "0"}
 
@@ -85,6 +87,14 @@ def parse_bioactivity_pdf(args):
             targs = [t.strip() for t in TARGET_PAT.findall(win_full)]
             target_label = targs[-1] if targs else "General Bioassay"
 
+            std_m = STD_DRUG_RE.search(win_before[-120:])
+            if std_m:
+                role = f"Reference_Control ({std_m.group(1)})"
+            elif LIT_CIT_RE.search(win_full):
+                role = "Literature_Review_Citation"
+            else:
+                role = "Thesis_Synthesized_Compound"
+
             f_m = FORMULA_RE.search(win_full)
             form_txt = norm_formula(f_m.group(1)) if f_m else ""
 
@@ -95,6 +105,7 @@ def parse_bioactivity_pdf(args):
 
             records.append({
                 "thesis_id": tno,
+                "record_role": role,
                 "compound_label": clean_str(comp_label),
                 "biological_target": clean_str(target_label),
                 "endpoint_type": ep_type,
@@ -117,26 +128,33 @@ def main():
     i_col = next((c for c in db.columns if "inchikey" in c.lower()), "inchikey")
     id_col = next((c for c in db.columns if c.lower() in {"molecule_id", "id", "mol_id"}), None)
     yr_col = next((c for c in db.columns if "year" in c.lower() or "yil" in c.lower()), None)
+    pg_col = next((c for c in db.columns if "page" in c.lower() or "sayfa" in c.lower()), None)
 
     db["tno"] = db[t_col].astype(str).apply(lambda x: re.sub(r"\D", "", x))
     extracted_tnos = set(db["tno"].unique())
 
     thesis_formula_map = {}
     thesis_mols_list = {}
+    thesis_page_map = {}
     for idx, row in enumerate(db.itertuples()):
         tno = getattr(row, "tno")
         smi = str(getattr(row, s_col, "")).strip()
         ik = str(getattr(row, i_col, "")).strip()
         mol_id = str(getattr(row, id_col, "")).strip() if id_col else f"TR-{tno}-mol{idx+1}"
         yr = getattr(row, yr_col, "") if yr_col else ""
+        pg = getattr(row, pg_col, None) if pg_col else None
         thesis_mols_list.setdefault(tno, []).append((mol_id, smi, ik, yr))
+        if pg is not None and pd.notna(pg):
+            try:
+                thesis_page_map.setdefault(tno, {}).setdefault(int(pg), []).append((mol_id, smi, ik, yr))
+            except Exception:
+                pass
         mol = Chem.MolFromSmiles(smi)
         if mol is None:
             continue
         form = rdMolDescriptors.CalcMolFormula(mol)
         thesis_formula_map.setdefault(tno, {}).setdefault(form, []).append((mol_id, smi, ik, yr))
 
-    # S5 tablosundan (Thesis_ID, Compound_Code) -> (Molecule_ID, SMILES, InChIKey, Year) koprusu kur
     code_bridge = {}
     if S5_XLSX.exists():
         try:
@@ -180,15 +198,20 @@ def main():
             continue
         f_map = thesis_formula_map.get(tno, {})
         m_list = thesis_mols_list.get(tno, [])
+        p_map = thesis_page_map.get(tno, {})
         for r in recs:
             ft = r.get("formula_text", "")
             cc_low = r.get("compound_label", "").strip().lower()
+            pno = int(r.get("page", 0))
             if ft and ft in f_map:
                 mol_id, smi, ik, yr = f_map[ft][0]
                 conf = "Formula_Exact_Match"
             elif (tno, cc_low) in code_bridge:
                 mol_id, smi, ik, yr = code_bridge[(tno, cc_low)]
                 conf = "S5_CompoundCode_Exact_Match"
+            elif pno in p_map and len(p_map[pno]) == 1:
+                mol_id, smi, ik, yr = p_map[pno][0]
+                conf = "Same_Page_Single_Molecule"
             elif len(m_list) == 1:
                 mol_id, smi, ik, yr = m_list[0]
                 conf = "Single_Molecule_Thesis"
@@ -201,6 +224,7 @@ def main():
             rows.append({
                 "Year": yr,
                 "Thesis_ID": f"TR-{tno}",
+                "Record_Role": r["record_role"],
                 "Molecule_ID": mol_id,
                 "Canonical_SMILES": smi,
                 "InChIKey": ik,
@@ -210,7 +234,7 @@ def main():
                 "Endpoint_Type": r["endpoint_type"],
                 "Potency_Value": r["potency_value"],
                 "Unit": r["unit"],
-                "Page": r["page"],
+                "Page": pno,
                 "Context_Snippet": r["context_snippet"],
             })
 
@@ -226,7 +250,8 @@ def main():
             {"Metric": "Scanned Finished Theses in ~/TrChemAtlas/tezler", "Count": len([t for t in cache if t in extracted_tnos])},
             {"Metric": "Theses with Quantitative Bioactivity (IC50/Ki/MIC/EC50)", "Count": int(df_s6["Thesis_ID"].nunique())},
             {"Metric": "Total Extracted Compound-Target-Endpoint Records", "Count": len(df_s6)},
-            {"Metric": "Exact SMILES Links (Formula + S5 Code + Single-Mol)", "Count": int(df_s6["Match_Confidence"].isin(["Formula_Exact_Match", "S5_CompoundCode_Exact_Match", "Single_Molecule_Thesis"]).sum())},
+            {"Metric": "Thesis-Synthesized Compound Records (vs Literature/Control)", "Count": int((df_s6["Record_Role"] == "Thesis_Synthesized_Compound").sum())},
+            {"Metric": "Direct Molecule-Level SMILES Links", "Count": int(df_s6["Match_Confidence"].isin(["Formula_Exact_Match", "S5_CompoundCode_Exact_Match", "Same_Page_Single_Molecule", "Single_Molecule_Thesis"]).sum())},
             {"Metric": "Thesis-Series Linked Records", "Count": int(df_s6["Match_Confidence"].str.startswith("Thesis_Series_Pool").sum())},
         ])
     else:
