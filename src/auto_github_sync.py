@@ -120,6 +120,36 @@ def update_readme_stats(max_yr: int, total: int, nov_cnt: int, pub_cnt: int, chm
         e_idx = min((i + 1) * 10000, total_3d)
         sdf_bullets.append(f"- **3D SDF Part {i+1} ({s_idx:,}–{e_idx:,}):** [TrChemAtlas_3D_Conformers_part{i+1}.sdf](docs/data/TrChemAtlas_3D_Conformers_part{i+1}.sdf)")
     txt = re.sub(r"(?:- \*\*3D SDF Part \d+.*?\n)+", "\n".join(sdf_bullets) + "\n", txt)
+    try:
+        s3_p = SUPP / "Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx"
+        if s3_p.exists():
+            s3_n = len(pd.read_excel(s3_p))
+            txt = re.sub(r"\*\*[\d,]+\s+Unique Bemis–Murcko Scaffolds\*\*", f"**{s3_n:,} Unique Bemis–Murcko Scaffolds**", txt)
+            txt = re.sub(r"\*\*[\d,]+\*\* unique Bemis–Murcko scaffolds", f"**{s3_n:,}** unique Bemis–Murcko scaffolds", txt)
+        s5_p = SUPP / "Supplementary_Table_S5_Chemical_Characterization.xlsx"
+        if s5_p.exists():
+            s5_cov = pd.read_excel(s5_p, sheet_name="Coverage_Summary").set_index("Metric")["Count"].to_dict()
+            blk_n = int(s5_cov.get("Clean Experimental Spectroscopic Blocks", 0))
+            lnk_n = int(s5_cov.get("Unique Canonical_SMILES Linked Records", 0))
+            if blk_n and lnk_n:
+                txt = re.sub(
+                    r"\*\*[\d,]+\*\* experimental spectroscopic blocks & \*\*[\d,]+\*\* SMILES-linked structures",
+                    f"**{blk_n:,}** experimental spectroscopic blocks & **{lnk_n:,}** SMILES-linked structures",
+                    txt
+                )
+        s6_p = SUPP / "Supplementary_Table_S6_Compound_Bioactivity_Links.xlsx"
+        if s6_p.exists():
+            s6_cov = pd.read_excel(s6_p, sheet_name="Coverage_Summary").set_index("Metric")["Count"].to_dict()
+            tot_bio = int(s6_cov.get("Total Extracted Compound-Target-Endpoint Records", 0))
+            syn_bio = int(s6_cov.get("Thesis-Synthesized Compound Records (vs Literature/Control)", 0))
+            if tot_bio:
+                txt = re.sub(
+                    r"\*\*[\d,]+\*\* quantitative bioactivity endpoints \(`IC50`, `Ki`, `MIC`, `EC50`, `LC50`\) stratified by thesis-synthesized compounds \(`\d+`\)",
+                    f"**{tot_bio:,}** quantitative bioactivity endpoints (`IC50`, `Ki`, `MIC`, `EC50`, `LC50`) stratified by thesis-synthesized compounds (`{syn_bio:,}`)",
+                    txt
+                )
+    except Exception:
+        pass
     rd_p.write_text(txt, encoding="utf-8")
 
 def rebuild_portal_and_push():
@@ -194,9 +224,17 @@ def rebuild_portal_and_push():
     h = re.sub(r"\b\d{1,3}(?:,\d{3})+\s+unique\s+molecules", f"{len(records):,} unique molecules", h)
     idx_p.write_text(h, encoding="utf-8")
 
-    # 6. Figurleri (Figure 1-6) ve S3 tablosunu guncelle
-    subprocess.run([sys.executable, str(BASE / "src/06_generate_figures_and_schematic.py")], cwd=BASE, check=False)
-    subprocess.run([sys.executable, str(BASE / "src/11_scaffold_qed_pains_figures.py")], cwd=BASE, check=False)
+    # 6. S3, S4, S5, S6 tablolarini ve Figurleri (Figure 1-6) otomatik guncelle
+    for script_name in [
+        "02_build_scaffold_target_matrix.py",
+        "04_extract_chemical_characterization.py",
+        "10_extract_bioactivity_endpoints.py",
+        "06_generate_figures_and_schematic.py",
+        "11_scaffold_qed_pains_figures.py",
+    ]:
+        sp = BASE / "src" / script_name
+        if sp.exists():
+            subprocess.run([sys.executable, str(sp)], cwd=BASE, check=False)
 
     max_yr = max(years) if years else 2026
     update_readme_stats(max_yr, len(records), nov_cnt, pub_cnt, chm_cnt, total_3d, n_sdf_parts)
