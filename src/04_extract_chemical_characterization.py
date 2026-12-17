@@ -99,10 +99,12 @@ def parse_pdf_fast(args):
             mp_m = MP_RE.search(ctx)
             mp_val = clean_str(mp_m.group(1)) if mp_m else ""
 
+            page_formulas = list(dict.fromkeys(norm_formula(x) for x in FORMULA_RE.findall(ptxt)))
             records.append({
                 "thesis_id": tno,
                 "compound_code": code_str,
                 "formula_text": norm_formula(f_m.group(1)) if f_m else "",
+                "page_formulas": page_formulas,
                 "yield_pct": y_val,
                 "mp_c": mp_val,
                 "h_nmr": h_val,
@@ -174,17 +176,45 @@ def main():
         f_map = thesis_formula_map.get(tno, {})
         p_map = thesis_page_map.get(tno, {})
         m_list = thesis_mols_list.get(tno, [])
+
+        # Tez ici sayfa bazli benzersiz kapali formul indeksi
+        by_pg_forms = {}
+        all_thesis_forms = set()
+        for r in recs:
+            pg_i = int(r.get("page", 0))
+            pfs = r.get("page_formulas") or ([r["formula_text"]] if r.get("formula_text") else [])
+            for pf in pfs:
+                if pf:
+                    by_pg_forms.setdefault(pg_i, set()).add(pf)
+                    all_thesis_forms.add(pf)
+
+        unique_thesis_formula_hits = [
+            pf for pf in all_thesis_forms if pf in f_map and len(f_map[pf]) == 1
+        ]
+
         for r in recs:
             all_recs.append(r)
             ft = r.get("formula_text", "")
             pno = int(r.get("page", 0))
             matched, conf = None, ""
+
             if ft and ft in f_map:
-                matched, conf = f_map[ft][0], "Formula_Exact_Match"
-            elif pno in p_map and len(p_map[pno]) == 1:
-                matched, conf = p_map[pno][0], "Same_Page_Single_Molecule"
-            elif len(m_list) == 1:
-                matched, conf = m_list[0], "Single_Molecule_Thesis"
+                matched, conf = f_map[ft][0], "Block_Formula_Exact_Match"
+            else:
+                same_pg_hits = [pf for pf in by_pg_forms.get(pno, set()) if pf in f_map and len(f_map[pf]) == 1]
+                if len(same_pg_hits) == 1:
+                    matched, conf = f_map[same_pg_hits[0]][0], "Page_Unique_Formula_Match"
+                else:
+                    adj_forms = by_pg_forms.get(pno - 1, set()) | by_pg_forms.get(pno + 1, set())
+                    adj_hits = [pf for pf in adj_forms if pf in f_map and len(f_map[pf]) == 1]
+                    if len(adj_hits) == 1:
+                        matched, conf = f_map[adj_hits[0]][0], "Adjacent_Page_Formula_Match"
+                    elif pno in p_map and len(p_map[pno]) == 1:
+                        matched, conf = p_map[pno][0], "Same_Page_Single_Molecule"
+                    elif len(unique_thesis_formula_hits) == 1 and len(recs) == 1:
+                        matched, conf = f_map[unique_thesis_formula_hits[0]][0], "Thesis_Unique_Formula_Match"
+                    elif len(m_list) == 1:
+                        matched, conf = m_list[0], "Single_Molecule_Thesis"
 
             if matched:
                 mol_id, smi, ik, yr, form_rd = matched
