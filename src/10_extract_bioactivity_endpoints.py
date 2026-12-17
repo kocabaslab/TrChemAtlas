@@ -11,13 +11,13 @@ from rdkit.Chem import rdMolDescriptors
 BASE = Path.home() / "TrChemAtlas"
 TEZ_DIR = BASE / "tezler"
 DB_XLSX = BASE / "docs/data/TrChemAtlas_Extracted_Database.xlsx"
+S5_XLSX = BASE / "supplementary/Supplementary_Table_S5_Chemical_Characterization.xlsx"
 SUPP = BASE / "supplementary"
-SUPP.mkdir(parents=True, exist_ok=True)
 CACHE_PATH = SUPP / ".bioactivity_cache.jsonl"
 OUT_S6 = SUPP / "Supplementary_Table_S6_Compound_Bioactivity_Links.xlsx"
 
 ENDPOINT_RE = re.compile(
-    r"\b(IC50|IC₅₀|Ki|Kd|EC50|EC₅₀|MIC|MBC|LD50)\b\s*(?:değer(?:i|leri)?|value[s]?)?\s*[=:≈<>≤≥]?\s*([<>≤≥~]?\s*\d+(?:[.,]\d+)?(?:\s*±\s*\d+(?:[.,]\d+)?)?)\s*(nM|µM|uM|mM|µg/mL|ug/mL|mg/mL|ng/mL)",
+    r"(?:\b(IC\s*[5₅][0₀]|K\s*[iᵢd]|EC\s*[5₅][0₀]|GI\s*[5₅][0₀]|LC\s*[5₅][0₀]|MIC|MBC|LD\s*[5₅][0₀])\b\s*(?:değer(?:i|leri)?|value[s]?)?\s*[=:≈<>≤≥]?\s*([<>≤≥~]?\s*\d+(?:[.,]\d+)?(?:\s*±\s*\d+(?:[.,]\d+)?)?)\s*(nM|µM|uM|mM|µg/mL|ug/mL|mg/mL|ng/mL))",
     re.I
 )
 TARGET_PAT = re.compile(
@@ -25,7 +25,7 @@ TARGET_PAT = re.compile(
     re.I
 )
 COMP_PAT = re.compile(
-    r"(?:\b(?:bileşik|compound|türev(?:i)?|derivative|kodlu|numaralı|no\.?)\s*([0-9]{1,3}[a-zA-Z]{0,2})\b|\b([0-9]{1,2}[a-z])\b(?=\s*(?:bileşiği|türevi|için|ile|nolu|kodlu|:|\(|IC50|Ki|MIC)))",
+    r"(?:\b(?:bileşik|compound|türev(?:i)?|derivative|kodlu|numaralı|no\.?)\s*([0-9]{1,3}[a-zA-Z]{0,2})\b|\b([0-9]{1,2}[a-z])\b(?=\s*(?:bileşiği|türevi|için|ile|nolu|kodlu|:|\(|IC|Ki|MIC|EC)))",
     re.I
 )
 FORMULA_RE = re.compile(r"\b(C\d{1,3}H\d{1,3}(?:[A-Z][a-z]?\d{0,3})*)\b")
@@ -33,6 +33,9 @@ BAD_CODES = {"1H", "13C", "19F", "31P", "00", "0"}
 
 def clean_str(s: str) -> str:
     return ILLEGAL_CHARACTERS_RE.sub("", str(s)).strip()
+
+def norm_ep(ep: str) -> str:
+    return re.sub(r"\s+", "", ep).upper().replace("₅", "5").replace("₀", "0").replace("ᵢ", "I")
 
 def norm_formula(f: str) -> str:
     return re.sub(r"\s+", "", str(f)).replace("₁", "1").replace("₂", "2").replace("₃", "3").replace("₄", "4").replace("₅", "5").replace("₆", "6").replace("₇", "7").replace("₈", "8").replace("₉", "9").replace("₀", "0")
@@ -65,7 +68,7 @@ def parse_bioactivity_pdf(args):
         if not clean:
             continue
         for m in ENDPOINT_RE.finditer(clean):
-            ep_type = m.group(1).upper().replace("₅₀", "50")
+            ep_type = norm_ep(m.group(1))
             val_raw = m.group(2).strip().replace(",", ".")
             unit = m.group(3).strip().replace("uM", "µM").replace("ug/mL", "µg/mL")
             start, end = m.span()
@@ -133,6 +136,24 @@ def main():
         form = rdMolDescriptors.CalcMolFormula(mol)
         thesis_formula_map.setdefault(tno, {}).setdefault(form, []).append((mol_id, smi, ik, yr))
 
+    # S5 tablosundan (Thesis_ID, Compound_Code) -> (Molecule_ID, SMILES, InChIKey, Year) koprusu kur
+    code_bridge = {}
+    if S5_XLSX.exists():
+        try:
+            s5_df = pd.read_excel(S5_XLSX, sheet_name="SMILES_Linked_Characterization")
+            for r in s5_df.itertuples():
+                tno = re.sub(r"\D", "", str(getattr(r, "Thesis_ID", "")))
+                cc = str(getattr(r, "Compound_Code", "")).strip().lower()
+                if tno and cc and cc != "nan":
+                    code_bridge[(tno, cc)] = (
+                        str(getattr(r, "Molecule_ID", "")),
+                        str(getattr(r, "Canonical_SMILES", "")),
+                        str(getattr(r, "InChIKey", "")),
+                        getattr(r, "Year", ""),
+                    )
+        except Exception:
+            pass
+
     cache = {}
     if CACHE_PATH.exists():
         with CACHE_PATH.open("r", encoding="utf-8") as f:
@@ -161,9 +182,13 @@ def main():
         m_list = thesis_mols_list.get(tno, [])
         for r in recs:
             ft = r.get("formula_text", "")
+            cc_low = r.get("compound_label", "").strip().lower()
             if ft and ft in f_map:
                 mol_id, smi, ik, yr = f_map[ft][0]
                 conf = "Formula_Exact_Match"
+            elif (tno, cc_low) in code_bridge:
+                mol_id, smi, ik, yr = code_bridge[(tno, cc_low)]
+                conf = "S5_CompoundCode_Exact_Match"
             elif len(m_list) == 1:
                 mol_id, smi, ik, yr = m_list[0]
                 conf = "Single_Molecule_Thesis"
@@ -201,8 +226,7 @@ def main():
             {"Metric": "Scanned Finished Theses in ~/TrChemAtlas/tezler", "Count": len([t for t in cache if t in extracted_tnos])},
             {"Metric": "Theses with Quantitative Bioactivity (IC50/Ki/MIC/EC50)", "Count": int(df_s6["Thesis_ID"].nunique())},
             {"Metric": "Total Extracted Compound-Target-Endpoint Records", "Count": len(df_s6)},
-            {"Metric": "Exact Formula-Matched to Canonical_SMILES", "Count": int((df_s6["Match_Confidence"] == "Formula_Exact_Match").sum())},
-            {"Metric": "Single-Molecule Thesis Exact Links", "Count": int((df_s6["Match_Confidence"] == "Single_Molecule_Thesis").sum())},
+            {"Metric": "Exact SMILES Links (Formula + S5 Code + Single-Mol)", "Count": int(df_s6["Match_Confidence"].isin(["Formula_Exact_Match", "S5_CompoundCode_Exact_Match", "Single_Molecule_Thesis"]).sum())},
             {"Metric": "Thesis-Series Linked Records", "Count": int(df_s6["Match_Confidence"].str.startswith("Thesis_Series_Pool").sum())},
         ])
     else:
