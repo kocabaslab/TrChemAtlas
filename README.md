@@ -18,10 +18,10 @@
 * **3D SDF Part 4 (`30,001–40,000`):** [TrChemAtlas_3D_Conformers_part4.sdf](docs/data/TrChemAtlas_3D_Conformers_part4.sdf)
 * **3D SDF Part 5 (`40,001–46,335`):** [TrChemAtlas_3D_Conformers_part5.sdf](docs/data/TrChemAtlas_3D_Conformers_part5.sdf)
 
-## Current Release Highlights (1983–2010 Curated Cohort)
-* **47,358 Unique Standardized Chemical Structures** deduplicated by `InChIKey` across three multimodal channels: Visual OCSR (`DECIMER 2.7`: **46,023**), Systematic IUPAC (`Ollama + OPSIN`: **1,169**), and Combinatorial Markush R-Group Enumeration (`RDKit molzip` + `MolScribe`: **166** unique scaffolds/analogs). *(Note: The 1983 archival baseline year contained 0 qualifying synthetic organic/medicinal chemistry dissertations).*
-* **30,922 Dark Chemical Space Compounds (65.3%):** Absent from both **PubChem** and **ChEMBL**, alongside **12,218** PubChem-only and **4,218** ChEMBL-indexed molecules.
-* **21,614 Unique Bemis–Murcko Scaffolds** (`Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx`) with a mean **QED score of 0.526** (`59.1%` with `QED >= 0.50`) and **90.8% PAINS-clean** drug-likeness profile.
+## Current Release Highlights (1983–2011 Curated Cohort)
+* **58,323 Unique Standardized Chemical Structures** deduplicated by `InChIKey` across three multimodal channels: Visual OCSR (`DECIMER 2.7`: **46,023**), Systematic IUPAC (`Ollama + OPSIN`: **1,169**), and Combinatorial Markush R-Group Enumeration (`RDKit molzip` + `MolScribe`: **166** unique scaffolds/analogs). *(Note: The 1983 archival baseline year contained 0 qualifying synthetic organic/medicinal chemistry dissertations).*
+* **38,218 Dark Chemical Space Compounds (65.5%):** Absent from both **PubChem** and **ChEMBL**, alongside **14,945** PubChem-only and **5,160** ChEMBL-indexed molecules.
+* **250 Unique Bemis–Murcko Scaffolds** (`Supplementary_Table_S3_Scaffold_QED_PAINS.xlsx`) with a mean **QED score of 0.526** (`59.1%` with `QED >= 0.50`) and **90.8% PAINS-clean** drug-likeness profile.
 * **46,335 True 3D Conformers (`ETKDGv3` + `MMFF94`/`UFF`):** Exported in chunked 10,000-molecule files (`docs/data/TrChemAtlas_3D_Conformers_part*.sdf`) with verified 3D atomic coordinates (`RDKit 3D`) for direct molecular docking and 3Dmol.js visualization.
 
 ---
